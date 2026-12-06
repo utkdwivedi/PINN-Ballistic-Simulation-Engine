@@ -1,5 +1,7 @@
 # Improvement Log — Ballistic-Simulation-Engine
 
+See the [scientific audit status](FINAL_REPORT.md#scientific-audit-status) for the dataset failure, validation limits and unresolved benchmark comparison.
+
 Every issue from the three audit reports (PROJECT_RATING_REPORT.md, PINN_DEEP_AUDIT_REPORT.md, PINN_REMEDIATION_TASKS.md) tracked here. Items marked **DONE** are complete; **TODO** need implementation.
 
 ---

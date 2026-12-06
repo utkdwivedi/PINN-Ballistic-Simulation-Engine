@@ -1,6 +1,15 @@
 # Final Audit Report
 
-This report summarizes the **final audit** of the Ballistic Simulation Engine after all **Phase 1‑5** work has been merged and the code is stable.
+## Scientific audit status
+
+| Finding | Evidence and interpretation |
+| --- | --- |
+| Dataset quality | The supplied audit records a failure. The [audit script](../scripts/data/audit_dataset.py) writes a JSON summary, but that output could not be verified at its configured path in this revision. The failing check and dataset revision remain unconfirmed. |
+| Experimental validation | The available reports document simulator comparisons and a calibration target. Independent experimental validation of predictions remains open. |
+| Calibration scope | The [limitations](../docs/known_limitations.md) document single-point calibration. Transfer across materials and thicknesses remains unverified. |
+| Prediction error | The supplied benchmark finding reports higher PINN MSE than FCNN MSE. Figure 11 describes a separate ablation with the opposite ordering. The comparison lacks a shared run identifier, dataset split and metric definition, so an overall accuracy ranking is unresolved. |
+
+The historical project scores below summarize engineering work. Doctests measure implementation behavior and training curves describe model fit. Neither establishes experimental accuracy.
 
 | # | Factor (weight) | Before | After | Evidence | Score (out of 10) |
 |---|-----------------|-------|-------|----------|-------------------|

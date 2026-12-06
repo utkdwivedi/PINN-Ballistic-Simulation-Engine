@@ -33,7 +33,7 @@
 
 ## 📌 Overview
 
-The **Ballistic Simulation Engine** bridges high-strain-rate continuum mechanics with scientific machine learning. It couples a validated, high-speed numerical trajectory solver with a **Hard-Constrained Physics-Informed Neural Network (Hard-PINN)** surrogate capable of predicting transient projectile deceleration, flow stress, plastic strain, shear damage, and adiabatic temperature rise in sub-millisecond execution times.
+The **Ballistic Simulation Engine** bridges high-strain-rate continuum mechanics with scientific machine learning. It couples a high-speed numerical trajectory solver with a **Hard-Constrained Physics-Informed Neural Network (Hard-PINN)** surrogate capable of predicting transient projectile deceleration, flow stress, plastic strain, shear damage, and adiabatic temperature rise in sub-millisecond execution times.
 
 Traditional numerical integration of high-velocity terminal penetration mechanics (e.g., Runge-Kutta 4th/5th order) requires thousands of spatial steps per impact scenario, making multi-query applications—such as probabilistic vulnerability assessments, Monte Carlo armor design sweeps, and real-time defense digital twins—computationally prohibitive.
 
@@ -46,13 +46,15 @@ This engine solves that bottleneck by delivering **664.5× peak computational ac
 │   • Velocity: 100 - 1500 m/s      ├─ Numerical ODE (Numba JIT)    • V(x) Velocity      │
 │   • Target: 5 - 50 mm Armor       ├─ Hard-PINN Surrogate (Torch)  • σ(x) Flow Stress   │
 │   • Obliquity: 0° - 60°           └─ Autograd Residual Loss       • T(x) Temperature   │
-│   • 5 Calibrated Materials                                        • ε(x) Strain        │
+│   • 5 Configured Materials                                        • ε(x) Strain        │
 │                                                                   • D(x) Shear Damage  │
 │                                                                                        │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
+
+For dataset audit status, experimental validation, calibration scope and the reported FCNN comparison, see the [scientific audit status](reports/FINAL_REPORT.md#scientific-audit-status).
 
 ## ⚡ Performance Snapshot
 
@@ -404,7 +406,7 @@ python app/gradio_demo.py
 
 ## 📚 Materials Database
 
-The engine provides calibrated constitutive and thermal parameters across 5 defense-grade materials, tracked with citation confidence in [`materials_config.json`](materials_config.json):
+The engine provides configured constitutive and thermal parameters across 5 defense-grade materials, tracked with citation confidence in [`materials_config.json`](materials_config.json):
 
 | Material Identifier | Descriptive Name | Density $\rho$ ($\text{kg/m}^3$) | Melt Temp $T_m$ (K) | Hardness (HRC) | Literature Source | Confidence |
 | :--- | :--- | :---: | :---: | :---: | :--- | :---: |

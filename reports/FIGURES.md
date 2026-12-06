@@ -1,5 +1,7 @@
 # Figure Captions & Interpretation Guide
 
+See the [scientific audit status](FINAL_REPORT.md#scientific-audit-status) for the dataset failure, validation limits and unresolved benchmark comparison.
+
 Every figure below is generated deterministically by `scripts/make_figures.py` from actual training logs, checkpoints, and simulation artifacts. All outputs are saved to `reports/figures/` as 300 DPI PNG + PDF/SVG with colorblind-safe palette (Okabe-Ito).
 
 ---

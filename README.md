@@ -7,10 +7,9 @@
 [![Python 3.10 | 3.11 | 3.12](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch 2.0+](https://img.shields.io/badge/PyTorch-2.0+-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](https://opensource.org/licenses/MIT)
-[![CI Tests](https://img.shields.io/badge/CI-Passing-2ea44f?style=flat-square&logo=githubactions&logoColor=white)](https://github.com/utkdwivedi/Ballistic-Simulation-Engine/actions)
+[![CI Tests](https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine/actions/workflows/tests.yml)
 [![Code Style: Ruff](https://img.shields.io/badge/Code%20Style-Ruff-000000.svg?style=flat-square&logo=ruff&logoColor=white)](https://github.com/astral-sh/ruff)
 [![Type Checked: Mypy](https://img.shields.io/badge/Type%20Checked-Mypy-blue.svg?style=flat-square)](https://mypy-lang.org/)
-[![Surrogate Speedup](https://img.shields.io/badge/Peak%20Throughput-664.5%C3%97-8A2BE2?style=flat-square&logo=speedtest&logoColor=white)](#-computational-performance--benchmarks)
 
 <p align="center">
   <a href="#-overview">Overview</a> •
@@ -37,7 +36,7 @@ The **Ballistic Simulation Engine** bridges high-strain-rate continuum mechanics
 
 Traditional numerical integration of high-velocity terminal penetration mechanics (e.g., Runge-Kutta 4th/5th order) requires thousands of spatial steps per impact scenario, making multi-query applications—such as probabilistic vulnerability assessments, Monte Carlo armor design sweeps, and real-time defense digital twins—computationally prohibitive.
 
-This engine solves that bottleneck by delivering **664.5× peak computational acceleration** and **>260,000 queries per second (QPS)** batched throughput on commodity CPU hardware, while algebraically guaranteeing exact initial boundary conditions ($V(0)=V_0$, $T(0)=T_{\text{plate}}$, $\epsilon(0)=0$, $D(0)=0$) by mathematical construction.
+The repository includes recorded timings for single queries and batches. See the performance snapshot below.
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
@@ -56,15 +55,7 @@ This engine solves that bottleneck by delivering **664.5× peak computational ac
 
 ## ⚡ Performance Snapshot
 
-All benchmark metrics below are measured on standard CPU hardware and verified in [`reports/latency_benchmark.json`](reports/latency_benchmark.json):
-
-| Metric | Numerical Solver (RK45 / Numba) | Standard Eager PINN | TorchScript JIT PINN | Batched Surrogate ($B=1024$) | Acceleration Factor |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Execution Latency** | `6.14 ms` | `0.48 ms` | `1.03 ms` | **`3.93 ms / batch`** | **13.0× – 1,560×** |
-| **Per-Query Latency** | `6,137 µs` | `475 µs` (p50) | `1,030 µs` | **`3.84 µs / query`** | **⚡ 1,600×** |
-| **Throughput** | 163 QPS | 2,080 QPS | 813 QPS | **260,674 QPS** | **664.5× Peak** |
-| **Surface BC Error ($x=0$)** | Analytical | $\sim 10^{-3}$ (Soft PINN) | $\sim 10^{-3}$ | **Machine Precision ($<10^{-6}$)** | **Exact Ansatz** |
-| **OOD Extrapolation Growth** | N/A (Direct ODE) | $20\times - 55\times$ (FCNN) | N/A | **$10\times - 14\times$ (Hard-PINN)** | **Physics Constrained** |
+The stored run reports a numerical baseline mean of 6.137 ms across 60 trials. Single-query eager inference had a median of 475 µs and a mean of 522 µs. The report omits the CPU model, thread count, and software versions, so these figures describe that run only. [Timing report](reports/latency_benchmark.json)
 
 ---
 
@@ -192,22 +183,7 @@ damage_pred = torch.clamp(x_norm * torch.abs(raw_pred[:, 4:5]), min=0.0, max=1.0
 
 ## 📊 Computational Performance & Benchmarks
 
-The benchmark suite assesses single-shot latency, batched throughput, and multi-core scaling against the compiled Numba RK45 baseline.
-
-<div align="center">
-  <img src="reports/figures/fig10_latency_throughput.png" alt="Latency and Throughput Scaling" width="85%">
-  <p><em>Figure: Single-query latency comparison (log-scale) and batched throughput scaling up to 260,000 queries per second.</em></p>
-</div>
-
-### Batched Inference Scaling (CPU Benchmark)
-
-| Batch Size ($B$) | Total Latency (ms) | Per-Sample Latency (µs) | Throughput (QPS) | Speedup vs. Numerical ODE |
-| :---: | :---: | :---: | :---: | :---: |
-| **1** | `0.481 ms` | $480.7\,\mu\text{s}$ | 2,080 QPS | **12.8×** |
-| **64** | `0.907 ms` | $14.2\,\mu\text{s}$ | 70,567 QPS | **433.1×** |
-| **256** | `1.623 ms` | $6.3\,\mu\text{s}$ | 157,705 QPS | **967.8×** |
-| **1,024** | `3.928 ms` | $3.8\,\mu\text{s}$ | **260,674 QPS** | **⚡ 1,600.0×** |
-| **10,000** | `92.35 ms` | $9.2\,\mu\text{s}$ | 108,284 QPS | **664.5×** |
+The recorded batch of 1,024 took 3.928 ms and averaged 260,674 queries per second. Batch latency measures elapsed time for the whole batch. The report labels a speedup as “peak,” but its value corresponds to the batch of 10,000 divided by the numerical baseline throughput. [Batch measurements and baseline](reports/latency_benchmark.json)
 
 <div align="center">
   <img src="reports/figures/fig03_parity_plots.png" alt="Parity Plots for Physical Quantities" width="85%">
@@ -227,8 +203,8 @@ The benchmark suite assesses single-shot latency, batched throughput, and multi-
 
 ```bash
 # Clone the repository
-git clone https://github.com/utkdwivedi/Ballistic-Simulation-Engine.git
-cd Ballistic-Simulation-Engine
+git clone https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine.git
+cd PINN-Ballistic-Simulation-Engine
 
 # Create and activate a clean virtual environment
 python -m venv .venv
@@ -248,7 +224,8 @@ python -m pip install -e .
 <summary><b>🛠️ Option 2: Full Development Setup (Testing, Linting, Type Checking)</b></summary>
 
 ```bash
-# Install with testing, ruff linter, and mypy type checker
+# From the checkout, with the virtual environment active, install development dependencies.
+# pip resolves the dependency ranges declared in pyproject.toml.
 python -m pip install -e ".[dev]"
 
 # Verify installation with test suite
@@ -268,15 +245,6 @@ streamlit run app/streamlit_app.py
 ```
 </details>
 
-<details>
-<summary><b>🔒 Option 4: Strict Deterministic Lockfile</b></summary>
-
-```bash
-# Install pinned dependencies matching the audit environment
-pip install -r requirements-lock.txt
-pip install -e . --no-deps
-```
-</details>
 
 ---
 
@@ -474,14 +442,14 @@ All figures are deterministically generated by `scripts/viz/make_figures.py` and
 The repository maintains rigorous quality assurance across numerical convergence, energy conservation, physical parameter bounds, and regression integrity.
 
 ```bash
-# Execute the full automated test suite
-python -m pytest
+# Run the test suite with the CI coverage threshold
+python -m pytest tests/ -v --cov=. --cov-report=xml --cov-report=term-missing --cov-fail-under=80
 
 # Run tests with detailed test names and execution times
 python -m pytest tests/ -v --durations=10
 
 # Run static type verification
-mypy ballistic --ignore-missing-imports
+mypy . --ignore-missing-imports
 
 # Run linter checks
 ruff check .
@@ -528,7 +496,7 @@ Ballistic-Simulation-Engine/
 │   ├── FIGURES.md             # Complete caption and scientific interpretation guide
 │   ├── FINAL_REPORT.md        # Comprehensive multi-factor engineering audit
 │   ├── IMPROVEMENT_LOG.md     # Traceable history of bug fixes and performance upgrades
-│   └── latency_benchmark.json # Verified latency, throughput, and speedup benchmarks
+│   └── latency_benchmark.json # Recorded latency and throughput measurements
 ├── scripts/
 │   ├── data/                  # Latin hypercube dataset generation and verification
 │   ├── eval/                  # Speedup benchmarks, V50 calibration, and validation
@@ -537,7 +505,6 @@ Ballistic-Simulation-Engine/
 ├── tests/                     # 34 automated unit, regression, and physics tests
 ├── materials_config.json      # Calibrated material property database with citation records
 ├── pyproject.toml             # Standard PEP 517/518 build specification
-├── requirements-lock.txt      # Fully pinned deterministic dependencies
 └── README.md                  # Project landing page & technical documentation
 ```
 
@@ -558,9 +525,9 @@ In the interest of scientific transparency, users should note the following mode
 
 Contributions to the Ballistic Simulation Engine are welcome! Please follow these steps:
 
-1. Review the [Contributing Guidelines](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md).
+1. Review the [Contributing Guidelines](CONTRIBUTING.md).
 2. Fork the repository and create a feature branch (`git checkout -b feat/amazing-feature`).
-3. Ensure all tests pass (`pytest`) and code matches formatting standards (`ruff check .` and `mypy ballistic`).
+3. Ensure all tests pass (`pytest`) and code matches formatting standards (`ruff check .` and `mypy .`).
 4. Commit your changes following [Conventional Commits](https://www.conventionalcommits.org/) (`git commit -m 'feat: add alumina JH-2 constitutive model'`).
 5. Open a Pull Request with a clear description of changes and test evidence.
 

@@ -7,6 +7,27 @@ on:
     branches: [ main ]
 
 jobs:
+  wheel:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Build wheel
+        run: python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/wheels"
+      - name: Verify wheel outside the checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -m venv wheel-env
+          wheel-env/bin/python -m pip install wheels/*.whl
+          wheel-env/bin/python -m pip check
+          wheel-env/bin/python -I -c "from importlib.metadata import version; import ballistic; print(version('ballistic-simulation-engine'), ballistic.__file__)"
+
   lint:
     runs-on: ubuntu-latest
     steps:

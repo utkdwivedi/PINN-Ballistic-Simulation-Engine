@@ -1,0 +1,26 @@
+name: Heat diffusion quickstart
+on:
+  push:
+    paths: ['examples/heat_diffusion/**', '.github/workflows/heat-quickstart.yml']
+  pull_request:
+    paths: ['examples/heat_diffusion/**', '.github/workflows/heat-quickstart.yml']
+  workflow_dispatch:
+
+jobs:
+  quickstart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Run the reader command
+        run: python examples/heat_diffusion/heat_diffusion.py
+      - name: Verify the plot contains the curve and samples
+        shell: python
+        run: |
+          from xml.etree import ElementTree
+          plot = ElementTree.parse("heat_diffusion.svg").getroot()
+          assert plot.tag == "{http://www.w3.org/2000/svg}svg"
+          assert plot.find(".//{*}polyline").get("points")
+          assert len(plot.findall(".//{*}circle")) > 1

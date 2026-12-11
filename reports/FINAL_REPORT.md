@@ -2,7 +2,7 @@
 
 ## Scientific audit status
 
-This is an evidence reconciliation, not a certification of predictive accuracy. The reviewed PR head was `3353ce669f17102ee373c638709a10cc72fd6a16` (PR #2). Historical artifacts are not assumed to describe the current model or dataset.
+This is an evidence reconciliation, not a certification of predictive accuracy. The original reviewed PR head was `3353ce669f17102ee373c638709a10cc72fd6a16` (PR #2). Historical artifacts are not assumed to describe the current model or dataset.
 
 | Finding | Evidence and interpretation | Status |
 | --- | --- | --- |
@@ -21,8 +21,8 @@ The previous numerical scores were subjective historical ratings, not a current 
 | --- | --- |
 | CI and linting | [Prior PR tests](https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine/actions/runs/47668432257) reported 377 Ruff violations on Python 3.10 and 3.11; the Python 3.12 job was cancelled. These failures predate the remediation. |
 | Validation workflow | [Prior run](https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine/actions/runs/47668432305) failed Python setup; no harness result was obtained. A successful empty-data run would not establish validation. |
-| Tests, coverage and typing | [Configured workflow](../.github/workflows/tests.yml) requires 80% coverage, but the preceding lint failure prevented pytest and mypy. Test and coverage status is unverified. |
-| Reproducibility | [Package metadata](../pyproject.toml) lists dependencies; `requirements-lock.txt` is empty. Exact reproducibility is not established. |
+| Tests, coverage and typing | [Configured workflow](../.github/workflows/tests.yml) requires 80% coverage, and the original PR's preceding lint failure prevented pytest and mypy. The later [quality baseline](../docs/quality-baseline.md) records separate checks on `main`; it is historical, not a passing result for this PR. |
+| Reproducibility | [Package metadata](../pyproject.toml) lists dependencies; the former empty `requirements-lock.txt` was removed on `main`. Exact reproducibility is not established. |
 | Documentation and maintenance | [Improvement log](IMPROVEMENT_LOG.md) and [remediation tasks](PINN_REMEDIATION_TASKS.md) preserve historical claims and must not be treated as fresh verification. |
 | Security and accessibility | No repository-wide secret scan, independent security audit or accessibility verification was performed in this review. |
 

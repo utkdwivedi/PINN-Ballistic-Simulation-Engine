@@ -4,7 +4,7 @@
 
 - Correct misleading figure captions, benchmark terminology, dataset audit status and validation documentation.
 - Distinguish historical engineering claims from verified evidence and correct documentation links.
-- Repair notebook JSON structure and Python-version matrix syntax; existing lint and test status remains unresolved.
+- Reconcile notebook evidence notes and preserve Python-version matrix and contributor setup fixes already present on main; existing lint and test status remains unresolved.
 - No simulator, model, generated dataset, or checkpoint changes.
 
 

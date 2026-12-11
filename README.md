@@ -7,7 +7,7 @@
 [![Python 3.10 | 3.11 | 3.12](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch 2.0+](https://img.shields.io/badge/PyTorch-2.0+-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](https://opensource.org/licenses/MIT)
-[![CI Tests](https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine/actions/workflows/tests.yml/badge.svg)](https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine/actions/workflows/tests.yml)
+[![CI Tests](https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine/actions/workflows/tests.yml)
 [![Code Style: Ruff](https://img.shields.io/badge/Code%20Style-Ruff-000000.svg?style=flat-square&logo=ruff&logoColor=white)](https://github.com/astral-sh/ruff)
 [![Type Checking: Mypy](https://img.shields.io/badge/Type%20Checking-Mypy-blue.svg?style=flat-square)](https://mypy-lang.org/)
 
@@ -219,7 +219,8 @@ python -m pip install -e .
 <summary><b>🛠️ Option 2: Full Development Setup (Testing, Linting, Type Checking)</b></summary>
 
 ```bash
-# Install with testing, ruff linter, and mypy type checker
+# From the checkout, with the virtual environment active, install development dependencies.
+# pip resolves the dependency ranges declared in pyproject.toml.
 python -m pip install -e ".[dev]"
 
 # Verify installation with test suite
@@ -239,7 +240,7 @@ streamlit run app/streamlit_app.py
 ```
 </details>
 
-**Reproducibility limitation:** `requirements-lock.txt` is an empty placeholder. A deterministic dependency environment is not established.
+**Reproducibility limitation:** The former empty lockfile was removed on `main`; a deterministic dependency environment is not established.
 
 ---
 
@@ -390,19 +391,19 @@ The checked-in figures are historical illustrations. The generator includes synt
 
 ## 🧪 Verification & Testing
 
-**Status:** The reviewed PR checks reported lint failures and a validation setup failure; test, typing and coverage results are unverified. See [engineering evidence](reports/FINAL_REPORT.md#engineering-evidence).
+**Status:** The reviewed PR checks reported lint failures and a validation setup failure; test, typing and coverage results are unverified. See [engineering evidence](reports/FINAL_REPORT.md#engineering-evidence) and the [historical contributor quality baseline](docs/quality-baseline.md) for later observations on `main`.
 
 The repository maintains rigorous quality assurance across numerical convergence, energy conservation, physical parameter bounds, and regression integrity.
 
 ```bash
-# Execute the full automated test suite
-python -m pytest
+# Run the test suite with the CI coverage threshold
+python -m pytest tests/ -v --cov=. --cov-report=xml --cov-report=term-missing --cov-fail-under=80
 
 # Run tests with detailed test names and execution times
 python -m pytest tests/ -v --durations=10
 
 # Run static type verification
-mypy ballistic --ignore-missing-imports
+mypy . --ignore-missing-imports
 
 # Run linter checks
 ruff check .
@@ -458,7 +459,6 @@ Ballistic-Simulation-Engine/
 ├── tests/                     # Automated test files; current status unverified
 ├── materials_config.json      # Configured material properties with citation records
 ├── pyproject.toml             # Standard PEP 517/518 build specification
-├── requirements-lock.txt      # Empty placeholder; no dependency lock established
 └── README.md                  # Project landing page & technical documentation
 ```
 
@@ -481,7 +481,7 @@ Contributions to the Ballistic Simulation Engine are welcome! Please follow thes
 
 1. Review the [Contributing Guidelines](CONTRIBUTING.md).
 2. Fork the repository and create a feature branch (`git checkout -b feat/amazing-feature`).
-3. Ensure all tests pass (`pytest`) and code matches formatting standards (`ruff check .` and `mypy ballistic`).
+3. Ensure all tests pass (`pytest`) and code matches formatting standards (`ruff check .` and `mypy .`).
 4. Commit your changes following [Conventional Commits](https://www.conventionalcommits.org/) (`git commit -m 'docs: clarify audit evidence'`).
 5. Open a Pull Request with a clear description of changes and test evidence.
 

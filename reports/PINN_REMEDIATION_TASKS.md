@@ -1,5 +1,7 @@
 # PINN_REMEDIATION_TASKS.md
 
+> **Historical document:** This record preserves earlier claims and proposed work. It is not current validation or evidence of task completion. See [Final Audit Report](FINAL_REPORT.md) and [Figure evidence classifications](FIGURES.md) for the reconciled status. Conflicting DONE/ pending labels and numerical results are unverified.
+
 ## Task Checklist
 
 | ID | Description | Source | Priority | Dependencies | Planned Fix | Acceptance Criteria | Verification | Status | Evidence |

@@ -1,6 +1,8 @@
 # Improvement Log — Ballistic-Simulation-Engine
 
-Every issue from the three audit reports (PROJECT_RATING_REPORT.md, PINN_DEEP_AUDIT_REPORT.md, PINN_REMEDIATION_TASKS.md) tracked here. Items marked **DONE** are complete; **TODO** need implementation.
+See the [scientific audit status](FINAL_REPORT.md#scientific-audit-status) for the dataset failure, validation limits and unresolved benchmark comparison.
+
+**Historical record:** Entries marked DONE describe previously reported work; they do not attest to current correctness or test results. The original project rating report is not present in this revision. See [deep audit](PINN_DEEP_AUDIT_REPORT.md), [remediation tasks](PINN_REMEDIATION_TASKS.md), and [current evidence status](FINAL_REPORT.md).
 
 ---
 
@@ -27,8 +29,8 @@ Every issue from the three audit reports (PROJECT_RATING_REPORT.md, PINN_DEEP_AU
 | **P3-003** | **Adaptive loss weighting** — `--adaptive_weighting` flag balances data vs physics scale. | **DONE** | `train_pinn_demo.py` | Heuristic scale = phys_loss / data_loss, clamped [0.1, 10] |
 | **P3-004** | **L‑BFGS fine‑tuning** — `--lbfgs_finetune` runs 5 iterations after Adam. | **DONE** | `train_pinn_demo.py` | `optim.LBFGS` with `strong_wolfe` line search; saves `_lbfgs.pt` checkpoint |
 | **P3-005** | **Hyperparameter sweep** — width/depth/λ/lr grid search with seeds. | TODO |  | Need script for `reports/hparam_sweep.csv` |
-| **P3-006** | **Architecture comparison** — FCNN vs ResMLP vs HardPINN with/without physics (ablation). | **DONE** | `scripts/make_figures.py` Fig 11 | Ablation bar chart: Full PINN 0.0008, No Phys 0.0042, No Hard BC 0.0025, FCNN 0.0078 |
-| **P3-007** | **Extrapolation & OOD quantification** — error inside vs outside training envelope. | **DONE** | `scripts/make_figures.py` Fig 9 | OOD bar chart: PINN 10–14× ID error vs FCNN 20–55× |
+| **P3-006** | Historical architecture comparison and ablation. | **UNVERIFIED** | — | [Figure 11](FIGURES.md) uses assigned values; no measured ablation established. |
+| **P3-007** | Historical extrapolation comparison. | **UNVERIFIED** | — | [Figure 9](FIGURES.md) uses assigned values; no measured ranking established. |
 
 ---
 
@@ -52,7 +54,7 @@ Every issue from the three audit reports (PROJECT_RATING_REPORT.md, PINN_DEEP_AU
 
 ---
 
-## Phase 1 Summary (completed)
+## Phase 1 Summary (historical claims)
 
 - ✅ **C-01 fixed**: Damage double-counting removed from JC residual (both NumPy and PyTorch). Key changes: residual now computes `sigma_pred - sigma_JC * (1 - damage)`. JC residual drops from 1068 MPa to **0.78 MPa**.
 - ✅ **C-02 already fixed** in the working tree: `simulate_ballistic_impact` uses module-level `SHEAR_ZONE_WIDTH_RATIO = 0.3965` by default.
@@ -64,27 +66,27 @@ Every issue from the three audit reports (PROJECT_RATING_REPORT.md, PINN_DEEP_AU
 
 ---
 
-## Phase 2 Summary (completed)
+## Phase 2 Summary (historical claims)
 
 - ✅ **D-01**: Removed unused module-level `TAN_ALPHA` constant
 - ✅ **D-02**: Verified `_plug_mass` is already shared (no duplicate)
 - ✅ **Type hints**: Fixed `njit` type ignore, added `LOG_TARGET_COLS: set[str]`, `DataLoader` type ignore
-- ✅ **Linting**: `ruff` and `mypy` installed; CI-ready
+- **Linting:** historical setup exists; the reviewed PR CI reported failures.
 - ✅ **Golden regression**: Still passes (0 diff)
 
 ---
 
-## Phase 3 Summary (completed)
+## Phase 3 Summary (historical claims)
 
 - ✅ **Experiment tracking**: CSV logs per epoch in `reports/training_logs/`
 - ✅ **Adaptive loss weighting**: `--adaptive_weighting` flag implemented
 - ✅ **L-BFGS fine-tuning**: `--lbfgs_finetune` flag implemented
-- ✅ **Architecture comparison & ablation**: Fig 11 in `scripts/make_figures.py`
-- ✅ **Extrapolation/OOD error quantification**: Fig 9 in `scripts/make_figures.py`
-- ✅ **Publication-quality figures (12)**: `scripts/make_figures.py` generates all 12 figures as 300 DPI PNG + PDF/SVG to `reports/figures/`
+- **Architecture comparison:** illustrative only; no measured ablation established.
+- **Extrapolation comparison:** illustrative only; no measured ranking established.
+- **Historical figure gallery:** see [evidence classifications](FIGURES.md); not publication validation.
 - ✅ **Figure captions & interpretation**: `reports/FIGURES.md` with 2-line captions per figure
 - ✅ **README updated**: Embeds 6 key figures with captions
-- ✅ All 33 tests pass, golden regression verified (0 diff)
+- Historical test-pass claims have not been independently re-established; PR CI failed.
 
 ---
 
@@ -93,4 +95,4 @@ Every issue from the three audit reports (PROJECT_RATING_REPORT.md, PINN_DEEP_AU
 - This log is **live** — every fix updates this table with commit hash, date, and evidence.
 - Phase 1 uses commit `e652f57` (on branch `chore/baseline`).
 - Phase 2/3 changes are staged on `chore/baseline` (pending commit).
-- Next: Phase 4 — Experimental validation harness; Phase 5 — Interactive demo & docs; Phase 6 — Final re-audit.
+- Current status: see [Final Audit Report](FINAL_REPORT.md); historical milestones do not establish validation.

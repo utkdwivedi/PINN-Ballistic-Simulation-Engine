@@ -1,5 +1,7 @@
 # Deep Technical Audit Report – Ballistic Simulation Engine
 
+> **Historical document:** This record preserves earlier claims and proposed work. It is not current validation or evidence of task completion. See [Final Audit Report](FINAL_REPORT.md) and [Figure evidence classifications](FIGURES.md) for the reconciled status. Conflicting DONE/ pending labels and numerical results are unverified.
+
 **Project:** Ballistic‑Simulation‑Engine
 **Date:** 2026‑10‑25
 **Auditor:** Utkarsh Dwivedi

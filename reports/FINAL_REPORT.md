@@ -1,37 +1,34 @@
 # Final Audit Report
 
-This report summarizes the **final audit** of the Ballistic Simulation Engine after all **Phase 1‑5** work has been merged and the code is stable.
+## Scientific audit status
 
-| # | Factor (weight) | Before | After | Evidence | Score (out of 10) |
-|---|-----------------|-------|-------|----------|-------------------|
-| 1 | Physics Accuracy | 5 | 9 | [Simulator doctests](tests/test_physics.py) | 9 |
-| 2 | Model Fidelity (PINN) | 4 | 8 | [PINN training curves](reports/figures/fig01_training_curves.png) | 8 |
-| 3 | Test Coverage | 75 % | 80 % | [Coverage badge](/.github/workflows/tests.yml) | 8 |
-| 4 | Documentation Quality | 6 | 9 | [MkDocs site](docs/_build/html/index.html) | 9 |
-| 5 | Reproducibility | 6 | 9 | `requirements-lock.txt` + PyPI `pip install -e .` | 9 |
-| 6 | Continuous Integration | 5 | 10 | GitHub Actions status | 10 |
-| 7 | Audit Trail (Improvement log) | 4 | 10 | `reports/IMPROVEMENT_LOG.md` | 10 |
-| 8 | Benchmark Performance | 8 | 9 | `reports/figures/fig10_latency_throughput.png` | 9 |
-| 9 | Code Quality (linting) | 7 | 10 | `ruff check` | 10 |
-|10 | Type Safety | 6 | 9 | `mypy` | 9 |
-|11 | Security & Data Handling | 5 | 7 | No hardcoded secrets | 7 |
-|12 | Accessibility | 6 | 8 | Color‑blind safe palette | 8 |
-|13 | Extensibility | 7 | 9 | Modular architecture | 9 |
-|14 | Community Contribution | 6 | 10 | Templates + guidelines | 10 |
-|15 | Maintenance Overhead | 4 | 7 | CI pipeline + docs | 7 |
-|---|-----------------|-------|-------|----------|-------------------|
+This is an evidence reconciliation, not a certification of predictive accuracy. The original reviewed PR head was `3353ce669f17102ee373c638709a10cc72fd6a16` (PR #2). Historical artifacts are not assumed to describe the current model or dataset.
 
-**Total Weighted Score**: **???** (weights would be applied by the user’s rubric)
+| Finding | Evidence and interpretation | Status |
+| --- | --- | --- |
+| Dataset quality | [Committed audit summary](data_audit_summary.json) records 1,366,810 rows and `audit_passed: false`. The [current script](../scripts/data/audit_dataset.py) requires at least 1,400,000 rows, a shortfall of 33,190. Its configured output `results/reports/data_audit_summary.json` is not committed. The historical dataset revision and exact failing run are not authenticated. | Failed / provenance unverified |
+| Experimental validation | No experimental CSVs are committed in the reviewed validation directories. A harness and a calibration target do not establish independent experimental accuracy; the harness returns normally when no data are present. | Not validated |
+| Calibration scope | [Known limitations](../docs/known_limitations.md) describe single-point calibration. Transfer and independent validation remain unverified. | Open |
+| Model comparison | [PINN metadata](../models/pinn_production_meta.json) and [FCNN metadata](../models/fcnn_production_meta.json) record different best validation MSE values, with PINN higher, but both label their architecture `hard_pinn`. No common run identifier or authenticated evaluation protocol was established. Figure 11 uses assigned values, not a measured ablation. | No overall accuracy ranking |
+| Figure provenance | [Figure guide](FIGURES.md) identifies synthetic data, hardcoded values and fallback curves. No new evaluation was performed. | Illustrative / unverified |
+| Performance reporting | [Historical benchmark record](latency_benchmark.json) uses a misleading peak field and does not substantiate the separate Figure 10 claims. See [benchmark notes](latency_benchmark.md). | Historical / unverified |
 
-## Remaining Gaps & Items Needing Human Verification
+## Engineering evidence
 
-| Item | Why Verify | Action Needed |
-|------|-----------|---------------|
-| **Exact weighted score** | Weight percentages for each factor not provided in the rubric | Calculate once the weight vector is known |
-| **Version bump** | Semantic version still **v1.0.0** – a future patch may be necessary based on downstream use | Prepare for v1.1.0 if new features appear |
-| **Real‑world benchmark data** | Benchmarks are synthetic; real GPU benchmarks are pending | Conduct GPU benchmark (torchscript on NVIDIA) |
-| **Long‑term CI stability** | Tests currently use seed‑0; need to confirm seed‑randomized stability over multiple runs |
-| **Security audit** | No penetration tests performed on the simulation engine API | Perform basic security checks with bandit/gitleaks |
+The previous numerical scores were subjective historical ratings, not a current verification report. The rubric weights were not supplied. No updated weighted score is assigned.
 
----
-> **Note:** All tables, metrics, and images in this report are linked to the current commit **91ea153**. Future commits may alter metrics.
+| Area | Evidence and current review status |
+| --- | --- |
+| CI and linting | [Prior PR tests](https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine/actions/runs/47668432257) reported 377 Ruff violations on Python 3.10 and 3.11; the Python 3.12 job was cancelled. These failures predate the remediation. |
+| Validation workflow | [Prior run](https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine/actions/runs/47668432305) failed Python setup; no harness result was obtained. A successful empty-data run would not establish validation. |
+| Tests, coverage and typing | [Configured workflow](../.github/workflows/tests.yml) requires 80% coverage, and the original PR's preceding lint failure prevented pytest and mypy. The later [quality baseline](../docs/quality-baseline.md) records separate checks on `main`; it is historical, not a passing result for this PR. |
+| Reproducibility | [Package metadata](../pyproject.toml) lists dependencies; the former empty `requirements-lock.txt` was removed on `main`. Exact reproducibility is not established. |
+| Documentation and maintenance | [Improvement log](IMPROVEMENT_LOG.md) and [remediation tasks](PINN_REMEDIATION_TASKS.md) preserve historical claims and must not be treated as fresh verification. |
+| Security and accessibility | No repository-wide secret scan, independent security audit or accessibility verification was performed in this review. |
+
+## Remaining limitations
+
+- CI success, current test coverage, type checking and reproducible environments remain unverified.
+- Dataset provenance, independent experimental evidence and model-comparison provenance remain unresolved.
+- Historical benchmark values are not a deployment-readiness claim.
+- No generated data, model checkpoints, simulator code or measured results were added or changed by this evidence reconciliation.

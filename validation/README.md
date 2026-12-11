@@ -1,24 +1,7 @@
-# Experimental validation data
+# Experimental validation status
 
-Place cited experimental datasets as CSV files directly in this directory. The validation script reads each `*.csv` file here.
+No experimental CSV datasets are committed in the reviewed revision. Independent experimental validation is therefore **not established**.
 
-Required columns:
+The historical harness is located at [scripts/eval/validate_against_experiments.py](../scripts/eval/validate_against_experiments.py). It searches the root `validation/` directory, not `validation/data/`. Its normal return when no CSVs are found is a no-data result and must not be interpreted as a successful validation.
 
-| Column | Meaning |
-| --- | --- |
-| `material` | Material key from `materials_config.json` |
-| `thickness_mm` | Target plate thickness in millimetres |
-| `projectile_mass_g` | Projectile mass in grams |
-| `projectile_diameter_mm` | Projectile diameter in millimetres |
-| `projectile_shape` | Projectile shape |
-| `v_impact_ms` | Measured impact velocity in metres per second |
-| `v_residual_ms` | Measured residual velocity in metres per second |
-| `source` | Citation or URL for the measurements |
-
-Run validation from the repository root with:
-
-```bash
-python scripts/validate_against_experiments.py
-```
-
-Do not commit data unless its source permits redistribution.
+A calibration target or comparison against another implementation is not independent experimental evidence. See the [scientific audit report](../reports/FINAL_REPORT.md#scientific-audit-status).

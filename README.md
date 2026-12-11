@@ -7,10 +7,9 @@
 [![Python 3.10 | 3.11 | 3.12](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch 2.0+](https://img.shields.io/badge/PyTorch-2.0+-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](https://opensource.org/licenses/MIT)
-[![CI Tests](https://img.shields.io/badge/CI-Passing-2ea44f?style=flat-square&logo=githubactions&logoColor=white)](https://github.com/utkdwivedi/Ballistic-Simulation-Engine/actions)
+[![CI Tests](https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine/actions/workflows/tests.yml/badge.svg)](https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine/actions/workflows/tests.yml)
 [![Code Style: Ruff](https://img.shields.io/badge/Code%20Style-Ruff-000000.svg?style=flat-square&logo=ruff&logoColor=white)](https://github.com/astral-sh/ruff)
-[![Type Checked: Mypy](https://img.shields.io/badge/Type%20Checked-Mypy-blue.svg?style=flat-square)](https://mypy-lang.org/)
-[![Surrogate Speedup](https://img.shields.io/badge/Peak%20Throughput-664.5%C3%97-8A2BE2?style=flat-square&logo=speedtest&logoColor=white)](#-computational-performance--benchmarks)
+[![Type Checking: Mypy](https://img.shields.io/badge/Type%20Checking-Mypy-blue.svg?style=flat-square)](https://mypy-lang.org/)
 
 <p align="center">
   <a href="#-overview">Overview</a> •
@@ -33,11 +32,9 @@
 
 ## 📌 Overview
 
-The **Ballistic Simulation Engine** bridges high-strain-rate continuum mechanics with scientific machine learning. It couples a high-speed numerical trajectory solver with a **Hard-Constrained Physics-Informed Neural Network (Hard-PINN)** surrogate capable of predicting transient projectile deceleration, flow stress, plastic strain, shear damage, and adiabatic temperature rise in sub-millisecond execution times.
+The **Ballistic Simulation Engine** is a research codebase containing a numerical model and a neural surrogate. Its implementation and historical reports are provided for review. Independent experimental accuracy, generalization and deployment readiness have not been established.
 
-Traditional numerical integration of high-velocity terminal penetration mechanics (e.g., Runge-Kutta 4th/5th order) requires thousands of spatial steps per impact scenario, making multi-query applications—such as probabilistic vulnerability assessments, Monte Carlo armor design sweeps, and real-time defense digital twins—computationally prohibitive.
-
-This engine solves that bottleneck by delivering **664.5× peak computational acceleration** and **>260,000 queries per second (QPS)** batched throughput on commodity CPU hardware, while algebraically guaranteeing exact initial boundary conditions ($V(0)=V_0$, $T(0)=T_{\text{plate}}$, $\epsilon(0)=0$, $D(0)=0$) by mathematical construction.
+See the [scientific audit status](reports/FINAL_REPORT.md#scientific-audit-status) for the evidence and limitations.
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
@@ -58,15 +55,7 @@ For dataset audit status, experimental validation, calibration scope and the rep
 
 ## ⚡ Performance Snapshot
 
-All benchmark metrics below are measured on standard CPU hardware and verified in [`reports/latency_benchmark.json`](reports/latency_benchmark.json):
-
-| Metric | Numerical Solver (RK45 / Numba) | Standard Eager PINN | TorchScript JIT PINN | Batched Surrogate ($B=1024$) | Acceleration Factor |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Execution Latency** | `6.14 ms` | `0.48 ms` | `1.03 ms` | **`3.93 ms / batch`** | **13.0× – 1,560×** |
-| **Per-Query Latency** | `6,137 µs` | `475 µs` (p50) | `1,030 µs` | **`3.84 µs / query`** | **⚡ 1,600×** |
-| **Throughput** | 163 QPS | 2,080 QPS | 813 QPS | **260,674 QPS** | **664.5× Peak** |
-| **Surface BC Error ($x=0$)** | Analytical | $\sim 10^{-3}$ (Soft PINN) | $\sim 10^{-3}$ | **Machine Precision ($<10^{-6}$)** | **Exact Ansatz** |
-| **OOD Extrapolation Growth** | N/A (Direct ODE) | $20\times - 55\times$ (FCNN) | N/A | **$10\times - 14\times$ (Hard-PINN)** | **Physics Constrained** |
+The historical [latency record](reports/latency_benchmark.json) has unresolved benchmark provenance and terminology inconsistencies. See [benchmark notes](reports/latency_benchmark.md). The figures are not independently verified performance guarantees.
 
 ---
 
@@ -96,19 +85,19 @@ All benchmark metrics below are measured on standard CPU hardware and verified i
 <tr>
 <td width="50%" valign="top">
 
-### 🚀 Production Speed & Compilation
+### 🚀 Implementation & Compilation
 - **Numba `@njit` Kernels**: Fixed spatial discretization ($\Delta x = 0.01\,\text{mm}$) avoiding adaptive-step ODE stiffness.
 - **TorchScript Compilation**: Serialization to traced C++ runtime graphs for embedded deployment.
 - **Stratified Latin Hypercube Sampling**: Space-filling 5D parameter exploration balancing perforated vs. non-perforated regimes.
-- **Vectorized Inference Pipeline**: Handles $10^5+$ trajectory evaluations in milliseconds.
+- **Vectorized Inference Pipeline**: Implemented; current throughput and deployment readiness are unverified.
 
 </td>
 <td width="50%" valign="top">
 
 ### 📊 Scientific Auditing & Verification
-- **Dual Residual Framework**: Identical PDE residual formulations verified across NumPy and PyTorch autograd.
+- **Dual Residual Framework**: Implementations exist; current verification is unestablished.
 - **Non-Dimensionalized Balance**: All residual equations normalized to characteristic physical scales ($1\,\text{GPa}$, $500\,\text{kN}$).
-- **Golden Regression Suite**: 25 cross-material regression cases verified with zero floating-point drift.
+- **Golden Regression Suite**: Historical fixtures exist; current CI did not establish a passing result.
 - **Full Transparency**: Transparent tracking of literature parameter confidence ratings and known assumptions.
 
 </td>
@@ -194,27 +183,7 @@ damage_pred = torch.clamp(x_norm * torch.abs(raw_pred[:, 4:5]), min=0.0, max=1.0
 
 ## 📊 Computational Performance & Benchmarks
 
-The benchmark suite assesses single-shot latency, batched throughput, and multi-core scaling against the compiled Numba RK45 baseline.
-
-<div align="center">
-  <img src="reports/figures/fig10_latency_throughput.png" alt="Latency and Throughput Scaling" width="85%">
-  <p><em>Figure: Single-query latency comparison (log-scale) and batched throughput scaling up to 260,000 queries per second.</em></p>
-</div>
-
-### Batched Inference Scaling (CPU Benchmark)
-
-| Batch Size ($B$) | Total Latency (ms) | Per-Sample Latency (µs) | Throughput (QPS) | Speedup vs. Numerical ODE |
-| :---: | :---: | :---: | :---: | :---: |
-| **1** | `0.481 ms` | $480.7\,\mu\text{s}$ | 2,080 QPS | **12.8×** |
-| **64** | `0.907 ms` | $14.2\,\mu\text{s}$ | 70,567 QPS | **433.1×** |
-| **256** | `1.623 ms` | $6.3\,\mu\text{s}$ | 157,705 QPS | **967.8×** |
-| **1,024** | `3.928 ms` | $3.8\,\mu\text{s}$ | **260,674 QPS** | **⚡ 1,600.0×** |
-| **10,000** | `92.35 ms` | $9.2\,\mu\text{s}$ | 108,284 QPS | **664.5×** |
-
-<div align="center">
-  <img src="reports/figures/fig03_parity_plots.png" alt="Parity Plots for Physical Quantities" width="85%">
-  <p><em>Figure: Prediction vs. Ground Truth parity across residual velocity, flow stress, temperature, and accumulated damage ($R^2 > 0.98$).</em></p>
-</div>
+Refer to the [historical benchmark record](reports/latency_benchmark.json) and [interpretation notes](reports/latency_benchmark.md). Batch throughput and single-query latency are different metrics; the recorded peak field does not describe the maximum batch throughput. Figure 10 and the historical record disagree; the figure is unverified. No current acceptance or deployment claim is made.
 
 ---
 
@@ -229,8 +198,8 @@ The benchmark suite assesses single-shot latency, batched throughput, and multi-
 
 ```bash
 # Clone the repository
-git clone https://github.com/utkdwivedi/Ballistic-Simulation-Engine.git
-cd Ballistic-Simulation-Engine
+git clone https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine.git
+cd PINN-Ballistic-Simulation-Engine
 
 # Create and activate a clean virtual environment
 python -m venv .venv
@@ -270,15 +239,7 @@ streamlit run app/streamlit_app.py
 ```
 </details>
 
-<details>
-<summary><b>🔒 Option 4: Strict Deterministic Lockfile</b></summary>
-
-```bash
-# Install pinned dependencies matching the audit environment
-pip install -r requirements-lock.txt
-pip install -e . --no-deps
-```
-</details>
+**Reproducibility limitation:** `requirements-lock.txt` is an empty placeholder. A deterministic dependency environment is not established.
 
 ---
 
@@ -373,7 +334,7 @@ python scripts/train/train_pinn.py \
     --adaptive_weighting \
     --lbfgs_finetune
 
-# 4. Generate all 12 publication-ready report figures
+# 4. Historical illustrative figure generation (see reports/FIGURES.md)
 python scripts/viz/make_figures.py
 ```
 </details>
@@ -410,68 +371,26 @@ The engine provides configured constitutive and thermal parameters across 5 defe
 
 | Material Identifier | Descriptive Name | Density $\rho$ ($\text{kg/m}^3$) | Melt Temp $T_m$ (K) | Hardness (HRC) | Literature Source | Confidence |
 | :--- | :--- | :---: | :---: | :---: | :--- | :---: |
-| **`RHA_steel`** | Rolled Homogeneous Armour | `7850` | `1783` | `50.0` | Johnson & Cook (1985), Børvik et al. (2003) | 🟢 **Verified (High)** |
-| **`aluminium_7075_T6`** | High-Strength Aerospace Alloy | `2810` | `893` | `18.0` | Johnson & Cook (1985), Børvik et al. (2003) | 🟢 **Verified (High)** |
+| **`RHA_steel`** | Rolled Homogeneous Armour | `7850` | `1783` | `50.0` | Johnson & Cook (1985), Børvik et al. (2003) | High (recorded, not independently verified) |
+| **`aluminium_7075_T6`** | High-Strength Aerospace Alloy | `2810` | `893` | `18.0` | Johnson & Cook (1985), Børvik et al. (2003) | High (recorded, not independently verified) |
 | **`copper`** | Projectile Driving Band / Jacket | `8960` | `1356` | `8.0` | Cowper & Symonds (1957) Survey | 🟡 Unverified (Low) |
 | **`alumina_Al2O3`** | 99.5% Ceramic Strike Face | `3900` | `2345` | `70.0` | Lundberg et al. (2000), Holmquist (2002) | 🟡 Unverified (Low) |
 | **`UHMWPE`** | Dyneema / Spectra Composite | `970` | `420` | `3.0` | Chocron et al. (2008), Russell et al. (2013) | 🟡 Unverified (Low) |
 
 > [!NOTE]
-> All parameters are verified against physical bounds via unit testing (`tests/test_materials.py`). High-rate plastic models incorporate Cowper-Symonds rate sensitivity coefficients ($D, q$) alongside classical Johnson-Cook constants ($A, B, n, C, m$).
+> Citation-confidence labels are historical metadata, not independently verified material properties. The repository includes bounds checks in `tests/test_materials.py`; passing such checks does not establish calibration or physical accuracy.
 
 ---
 
 ## 🖼️ Publication Figures & Gallery
 
-All figures are deterministically generated by `scripts/viz/make_figures.py` and documented in detail in [`reports/FIGURES.md`](reports/FIGURES.md).
-
-<details open>
-<summary><b>📈 Figure 5: Dynamic Trajectory Overlay & Residual Tracking</b></summary>
-<br>
-
-<div align="center">
-  <img src="reports/figures/fig05_trajectory_overlays.png" alt="Trajectory Overlays" width="85%">
-</div>
-
-**Key Finding:** The Hard-PINN matches the numerical solver within $<1\%$ relative deviation throughout the plate depth. In contrast, unconstrained baseline architectures (FCNN) exhibit unphysical late-stage velocity resurgence and violate monotonic energy dissipation.
-</details>
-
-<details>
-<summary><b>🎯 Figure 6: Ballistic Limit Curve ($V_r$ vs. $V_0$)</b></summary>
-<br>
-
-<div align="center">
-  <img src="reports/figures/fig06_ballistic_limit.png" alt="Ballistic Limit Curves" width="85%">
-</div>
-
-**Key Finding:** Demonstrates exact reproduction of the numerical ballistic limit ($V_{50} \approx 463\,\text{m/s}$ for $12\,\text{mm}$ RHA steel). The analytical Recht-Ipson solution overestimates $V_{50}$ due to fixed shear band width approximations, whereas the PINN accurately captures transient shear plugging onset.
-</details>
-
-<details>
-<summary><b>🌐 Figure 9: Out-of-Distribution (OOD) Extrapolation Robustness</b></summary>
-<br>
-
-<div align="center">
-  <img src="reports/figures/fig09_ood_extrapolation.png" alt="OOD Extrapolation Benchmark" width="85%">
-</div>
-
-**Key Finding:** Under hypervelocity impact regimes ($1500 - 2200\,\text{m/s}$) and heavy armor regimes ($55 - 75\,\text{mm}$), the Hard-PINN error grows by only $10\times - 14\times$, compared to catastrophic $20\times - 55\times$ error spikes observed in unconstrained deep learning baselines.
-</details>
-
-<details>
-<summary><b>📉 Figure 1: Multi-Component Loss Convergence</b></summary>
-<br>
-
-<div align="center">
-  <img src="reports/figures/fig01_training_curves.png" alt="PINN Loss Decomposition" width="85%">
-</div>
-
-**Key Finding:** Log-scale monitoring confirms stable, concurrent minimization of supervised data loss alongside the four PDE residuals without gradient divergence.
-</details>
+The checked-in figures are historical illustrations. The generator includes synthetic, hardcoded and fallback inputs; the original generation provenance of individual images is unverified. See [figure evidence classifications](reports/FIGURES.md) for each figure. Do not interpret the gallery as observed prediction accuracy or experimental validation.
 
 ---
 
 ## 🧪 Verification & Testing
+
+**Status:** The reviewed PR checks reported lint failures and a validation setup failure; test, typing and coverage results are unverified. See [engineering evidence](reports/FINAL_REPORT.md#engineering-evidence).
 
 The repository maintains rigorous quality assurance across numerical convergence, energy conservation, physical parameter bounds, and regression integrity.
 
@@ -526,20 +445,20 @@ Ballistic-Simulation-Engine/
 │   ├── physics_model.md       # Governing equations and continuum mechanics derivation
 │   └── known_limitations.md   # Model assumptions, calibration scope, and boundaries
 ├── reports/                   # Audit reports, evaluation benchmarks, and figure gallery
-│   ├── figures/               # 12 publication-ready plots (PNG, SVG, 300 DPI)
+│   ├── figures/               # 12 historical illustrative plots (PNG/SVG)
 │   ├── FIGURES.md             # Complete caption and scientific interpretation guide
 │   ├── FINAL_REPORT.md        # Comprehensive multi-factor engineering audit
 │   ├── IMPROVEMENT_LOG.md     # Traceable history of bug fixes and performance upgrades
-│   └── latency_benchmark.json # Verified latency, throughput, and speedup benchmarks
+│   └── latency_benchmark.json # Historical benchmark record; provenance unverified
 ├── scripts/
 │   ├── data/                  # Latin hypercube dataset generation and verification
 │   ├── eval/                  # Speedup benchmarks, V50 calibration, and validation
 │   ├── train/                 # FCNN baseline and PINN training engines
 │   └── viz/                   # Publication figure generators and CLI inference tool
-├── tests/                     # 34 automated unit, regression, and physics tests
-├── materials_config.json      # Calibrated material property database with citation records
+├── tests/                     # Automated test files; current status unverified
+├── materials_config.json      # Configured material properties with citation records
 ├── pyproject.toml             # Standard PEP 517/518 build specification
-├── requirements-lock.txt      # Fully pinned deterministic dependencies
+├── requirements-lock.txt      # Empty placeholder; no dependency lock established
 └── README.md                  # Project landing page & technical documentation
 ```
 
@@ -551,8 +470,8 @@ In the interest of scientific transparency, users should note the following mode
 
 1. **Uniaxial Kinematic Idealization**: The trajectory formulation models macroscopic axial projectile deceleration with localized 1D shear band plugging. Transverse wave dispersion and complex projectile shattering are not solved via 3D Hydrocode / ALE meshing.
 2. **Simplified Geometric Strain Rate**: The localized shear strain-rate estimate utilizes the kinematic approximation $\dot{\epsilon} = V / (w_{\text{zone}} \sqrt{3})$.
-3. **Shear-Zone Width Calibration**: Internal simulations utilize $w_{\text{ratio}} = 0.3965$ calibrated against experimental $12\,\text{mm}$ RHA steel $V_{50}$ ballistic limit benchmarks.
-4. **Hydrodynamic Impact Ceiling**: The Johnson-Cook constitutive law is valid up to impact velocities of $\sim 2500\,\text{m/s}$. Beyond $3000\,\text{m/s}$, material strength is superseded by shock pressures, requiring a Mie-Grüneisen Equation of State (EOS).
+3. **Calibration limitations**: The [known limitations](docs/known_limitations.md) describe a single-point calibration. Independent experimental validation and transfer remain unverified.
+4. **Applicability limits**: No independently verified operating envelope is established.
 
 ---
 
@@ -560,10 +479,10 @@ In the interest of scientific transparency, users should note the following mode
 
 Contributions to the Ballistic Simulation Engine are welcome! Please follow these steps:
 
-1. Review the [Contributing Guidelines](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md).
+1. Review the [Contributing Guidelines](CONTRIBUTING.md).
 2. Fork the repository and create a feature branch (`git checkout -b feat/amazing-feature`).
 3. Ensure all tests pass (`pytest`) and code matches formatting standards (`ruff check .` and `mypy ballistic`).
-4. Commit your changes following [Conventional Commits](https://www.conventionalcommits.org/) (`git commit -m 'feat: add alumina JH-2 constitutive model'`).
+4. Commit your changes following [Conventional Commits](https://www.conventionalcommits.org/) (`git commit -m 'docs: clarify audit evidence'`).
 5. Open a Pull Request with a clear description of changes and test evidence.
 
 ---
@@ -589,3 +508,4 @@ If you find this simulation engine or PINN surrogate useful in your academic or 
 <div align="center">
   <sub>Engineered by <b>Utkarsh Dwivedi</b> • Tested for Precision • Optimized for Scale</sub>
 </div>
+

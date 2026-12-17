@@ -4,14 +4,11 @@ import sys
 from numbers import Real
 from pathlib import Path
 
-import numpy as np
 import torch
 
-from ballistic.dataloader import BallisticPINNDataset
 from ballistic.models.architecture import BallisticHardPINN
-
-# Validate the harness imports
 from ballistic.simulation import simulate_ballistic_impact
+from scripts.viz.infer import prepare_input
 
 # --- Helper functions ---
 
@@ -62,29 +59,19 @@ def run_simu(data):
 
 def run_pinn(data, checkpoint_path="models/hardpinn.pt"):
     model = BallisticHardPINN()
-    model.load_state_dict(torch.load(checkpoint_path, map_location="cpu"))
+    model.load_state_dict(torch.load(checkpoint_path, map_location="cpu", weights_only=True))
     model.eval()
     outputs = []
     for rec in data:
-        inp = {
-            "thickness_mm": rec["thickness_mm"],
-            "velocity_ms": rec["v_impact_ms"],
-            "obliquity_deg": 0.0,
-            "material_id": 0,
-            "plate_temperature_K": 298.0,
-            "x_mm": 0.0,
-        }
-        inp_arr = np.array([[inp[k] for k in BallisticPINNDataset.INPUT_COLS]])
-        # Normalisation
-        import torch
-        inp_tensor = torch.from_numpy(inp_arr).float()
-        if inp_tensor.shape[1] != len(inp_arr[0]):
-            continue
+        # At normal incidence the rear face is one plate thickness from entry.
+        inp_tensor = prepare_input(
+            thickness_mm=rec["thickness_mm"], velocity_ms=rec["v_impact_ms"],
+            obliquity_deg=0.0, material=rec["material"], temperature_K=298.0,
+            x_mm=rec["thickness_mm"],
+        )
         with torch.no_grad():
             pred = model(inp_tensor)
-        # Burn prediction to get residual velocity
-        v_pred = pred[0, 0]  # V_ms (first output)
-        outputs.append((rec, v_pred.item()))
+        outputs.append((rec, pred[0, 0].item()))
     return outputs
 
 

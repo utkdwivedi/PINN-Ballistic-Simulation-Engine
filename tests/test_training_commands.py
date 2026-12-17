@@ -58,6 +58,9 @@ def test_checkpoint_writes(training_run, monkeypatch, trainer, options, prefix):
     assert (directory / f"{prefix}_meta.json").is_file()
     # With one epoch, best, final and any compatibility alias must agree.
     best = torch.load(expected[0], map_location="cpu", weights_only=True)
+    if trainer is train_fcnn:
+        model, _ = infer.load_model(str(expected[0]), str(directory / f"{prefix}_meta.json"))
+        torch.testing.assert_close(model.state_dict(), best, rtol=0, atol=0)
     for path in expected[1:]:
         state = torch.load(path, map_location="cpu", weights_only=True)
         torch.testing.assert_close(state, best, rtol=0, atol=0)

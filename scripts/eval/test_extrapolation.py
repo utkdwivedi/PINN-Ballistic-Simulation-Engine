@@ -33,7 +33,8 @@ from ballistic.simulation import simulate_trajectory
 D_BULLET_M = 0.00762
 M_BULLET_KG = 0.0079
 SQRT3 = math.sqrt(3.0)
-from scripts.train_pinn import (
+from ballistic.models.architecture import BallisticHardPINN
+from scripts.train.train_pinn import (
     MAT_A,
     MAT_B,
     MAT_C_JC,
@@ -44,8 +45,6 @@ from scripts.train_pinn import (
     MAT_TMELT,
     compute_physics_loss,
 )
-
-from ballistic.models.architecture import BallisticHardPINN
 
 
 def evaluate_trajectory_on_model(model, V0, h_mm, theta, mat_name, T_plate, mat_tensors, device):
@@ -108,7 +107,7 @@ def evaluate_trajectory_on_model(model, V0, h_mm, theta, mat_name, T_plate, mat_
     damage_pred = (preds_norm[:, 4]).detach().cpu().numpy()
 
     # Residuals
-    loss_phys = compute_physics_loss(preds_norm, x_mm_grad, batch_x, mat_tensors, device).item()
+    loss_phys, _ = compute_physics_loss(preds_norm, x_mm_grad, batch_x, mat_tensors, device)
 
     # Monotonicity check: verify no macroscopic physical re-acceleration (> 0.05 m/s)
     dV = np.diff(V_pred)
@@ -124,7 +123,7 @@ def evaluate_trajectory_on_model(model, V0, h_mm, theta, mat_name, T_plate, mat_
     return {
         "mse": float(mean_mse),
         "rmse": float(np.sqrt(mean_mse)),
-        "phys_loss": float(loss_phys),
+        "phys_loss": loss_phys.item(),
         "accel_violations": accel_violations,
     }
 

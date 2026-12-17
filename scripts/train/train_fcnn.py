@@ -93,7 +93,7 @@ def main():
     val_dir = "pinn_data/val"
 
     if not os.path.exists(train_dir):
-        print("Could not find 'pinn_data/train'. Run 'python data_gen.py' first!")
+        print("Could not find 'pinn_data/train'. Run 'python -m scripts.data.generate_data' first!")
         return
 
     train_ds = BallisticPINNDataset(train_dir, normalize=True)

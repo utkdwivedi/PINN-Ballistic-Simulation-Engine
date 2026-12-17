@@ -1,7 +1,6 @@
 """
 Regression tests for training scripts and inference pipeline.
-Verifies that the fixes to train_simple_nn.py, train_pinn_demo.py,
-and infer.py produce valid, non-NaN results on test data.
+Checks supervised learning, normalization and inference bounds on temporary data.
 """
 
 import numpy as np

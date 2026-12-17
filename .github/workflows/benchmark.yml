@@ -28,8 +28,7 @@ jobs:
           pip install numpy pandas pyarrow matplotlib seaborn numba torch==2.3.0+cu121 torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu121
       - name: Run GPU benchmark
         run: |
-          python scripts/eval/validate_gpu_benchmark.py
-            2> benchmark.out
+          python -m scripts.eval.validate_gpu_benchmark
       - name: Archive benchmark output
         uses: actions/upload-artifact@v4
         with:

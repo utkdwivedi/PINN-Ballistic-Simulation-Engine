@@ -2,7 +2,7 @@
 Ballistic Simulation — Unified Inference Script
 
 Usage:
-    python scripts/infer.py \
+    python scripts/viz/infer.py \
         --thickness_mm 12.0 \
         --velocity_ms 850.0 \
         --obliquity_deg 15.0 \
@@ -20,6 +20,8 @@ Outputs predicted physical quantities:
 import argparse
 import json
 import math
+import sys
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -39,6 +41,7 @@ def load_model(checkpoint: str = "models/pinn_production_best.pt",
     embedding_dim = m.get("embedding_dim", 8)
     hidden_dim = m.get("hidden_dim", 256)
 
+    model: torch.nn.Module
     if arch == "hard_pinn":
         model = BallisticHardPINN(
             num_materials=num_materials,
@@ -54,7 +57,9 @@ def load_model(checkpoint: str = "models/pinn_production_best.pt",
             n_blocks=m.get("n_blocks", 3)
         )
     else:
-        from scripts.train_fcnn import BallisticFCNN
+        if __name__ == "__main__" and not __package__:
+            sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+        from scripts.train.train_fcnn import BallisticFCNN
         model = BallisticFCNN(
             num_materials=num_materials,
             embedding_dim=embedding_dim,

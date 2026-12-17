@@ -34,6 +34,15 @@ def test_model_forward_no_nan(mini_dataset):
     assert out.shape == (x.shape[0], 5), f"Expected [N, 5], got {out.shape}"
 
 
+@torch.no_grad()
+def _subset_mse(model, loader, criterion):
+    """Measure the entire training subset in the same order every epoch."""
+    model.eval()
+    evaluation = DataLoader(loader.dataset, batch_size=loader.batch_size, shuffle=False)
+    total = sum(criterion(model(x), y).item() * len(x) for x, y in evaluation)
+    return total / len(loader.dataset)
+
+
 def test_supervised_loss_decreases(mini_dataset):
     """Verify that 3 epochs of training reduces loss."""
     torch.manual_seed(0)
@@ -56,10 +65,7 @@ def test_supervised_loss_decreases(mini_dataset):
             loss = criterion(model(x), y)
             loss.backward()
             optimizer.step()
-        model.eval()
-        with torch.no_grad():
-            x, y = next(iter(loader))
-            losses.append(criterion(model(x), y).item())
+        losses.append(_subset_mse(model, loader, criterion))
 
     assert losses[-1] < losses[0], (
         f"Loss did not decrease: {losses[0]:.4f} -> {losses[-1]:.4f}"
@@ -134,7 +140,7 @@ def test_compute_physics_loss_well_conditioned(mini_dataset):
 
 
 def test_hard_pinn_supervised_loss_decreases(mini_dataset):
-    """Verify that BallisticHardPINN loss decreases over 3 optimization steps."""
+    """Verify that BallisticHardPINN loss decreases over 3 epochs."""
     from torch import optim
 
     from ballistic.models.architecture import BallisticHardPINN
@@ -154,10 +160,7 @@ def test_hard_pinn_supervised_loss_decreases(mini_dataset):
             loss = criterion(model(x), y)
             loss.backward()
             optimizer.step()
-        model.eval()
-        with torch.no_grad():
-            x, y = next(iter(loader))
-            losses.append(criterion(model(x), y).item())
+        losses.append(_subset_mse(model, loader, criterion))
 
     assert losses[-1] < losses[0], f"HardPINN loss did not decrease: {losses[0]:.4f} -> {losses[-1]:.4f}"
 

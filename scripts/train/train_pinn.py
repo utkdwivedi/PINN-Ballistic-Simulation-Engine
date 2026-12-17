@@ -302,7 +302,8 @@ def main():
     csv_path = os.path.join(log_dir, f"training_{args.arch}_{timestamp}.csv")
     csv_file = open(csv_path, "w", newline="")
     csv_writer = csv.writer(csv_file)
-    csv_writer.writerow(["epoch", "data_loss", "phys_loss", "total_loss", "lr", "grad_norm", "val_mse"])
+    csv_writer.writerow(["epoch", "data_loss", "phys_loss", "total_loss", "lr", "grad_norm", "val_mse",
+                         "grad_norm_pre_clip"])
 
     best_val = float("inf")
     os.makedirs("models", exist_ok=True)
@@ -310,6 +311,7 @@ def main():
     for epoch in range(args.epochs):
         model.train()
         epoch_data = epoch_phys = epoch_total = epoch_grad_norm = 0.0
+        epoch_grad_norm_pre_clip = 0.0
         for batch_x, batch_y in train_loader:
             batch_x, batch_y = batch_x.to(device), batch_y.to(device)
             optimizer.zero_grad()
@@ -333,10 +335,12 @@ def main():
             loss_total = lambda_data * loss_data + loss_phys
             loss_total.backward()
 
-            # Gradient clipping
-            nn.utils.clip_grad_norm_(model.parameters(), GRAD_CLIP)
+            # Clipping returns the original global L2 norm. Both epoch means
+            # weight each batch by its sample count.
+            pre_clip = nn.utils.clip_grad_norm_(model.parameters(), GRAD_CLIP)
+            epoch_grad_norm_pre_clip += pre_clip.item() * batch_x.size(0)
 
-            # Record gradient norm (L2 across all parameters)
+            # Preserve the existing post-clipping grad_norm column.
             total_norm = 0.0
             for p in model.parameters():
                 if p.grad is not None:
@@ -356,6 +360,7 @@ def main():
         epoch_phys /= N
         epoch_total /= N
         epoch_grad_norm /= N
+        epoch_grad_norm_pre_clip /= N
         scheduler.step()
 
         # Validation (data MSE only)
@@ -376,11 +381,12 @@ def main():
             f"{epoch_total:.6f}",
             f"{optimizer.param_groups[0]['lr']:.6e}",
             f"{epoch_grad_norm:.6f}",
-            f"{val_loss:.6f}"
+            f"{val_loss:.6f}",
+            f"{epoch_grad_norm_pre_clip:.9g}",
         ])
         csv_file.flush()
 
-        print(f"Epoch {epoch+1:02d}/{args.epochs:02d} | Data {epoch_data:.6f} | Phys {epoch_phys:.6f} | Total {epoch_total:.6f} | Val {val_loss:.6f} | GradNorm {epoch_grad_norm:.3f}")
+        print(f"Epoch {epoch+1:02d}/{args.epochs:02d} | Data {epoch_data:.6f} | Phys {epoch_phys:.6f} | Total {epoch_total:.6f} | Val {val_loss:.6f} | GradNorm pre {epoch_grad_norm_pre_clip:.6g} post {epoch_grad_norm:.3f}")
 
         # Checkpointing
         prefix = args.save_prefix if args.save_prefix else args.arch

@@ -36,7 +36,7 @@ jobs:
       - name: Test harness status handling
         run: |
           python -m pip install -e . pytest
-          python -m pytest -q tests/test_validation_status.py
+          python -m pytest -q tests/test_validation_status.py tests/test_validation_predictions.py
 
   validate:
     name: Experimental comparison (Python ${{ matrix.python-version }})

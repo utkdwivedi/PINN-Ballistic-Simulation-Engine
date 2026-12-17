@@ -17,8 +17,12 @@ Fixes applied:
 import argparse
 import csv
 import datetime
+import hashlib
+import io
 import json
+import math
 import os
+from pathlib import Path
 
 import torch
 from torch import nn, optim
@@ -306,7 +310,17 @@ def main():
                          "grad_norm_pre_clip"])
 
     best_val = float("inf")
+    best_digest = None
     os.makedirs("models", exist_ok=True)
+
+    @torch.no_grad()
+    def validation_mse():
+        model.eval()
+        total = 0.0
+        for inputs, targets in val_loader:
+            inputs, targets = inputs.to(device), targets.to(device)
+            total += criterion(model(inputs), targets).item() * inputs.size(0)
+        return total / len(val_ds)
 
     for epoch in range(args.epochs):
         model.train()
@@ -364,14 +378,7 @@ def main():
         scheduler.step()
 
         # Validation (data MSE only)
-        model.eval()
-        val_loss = 0.0
-        with torch.no_grad():
-            for batch_x, batch_y in val_loader:
-                batch_x, batch_y = batch_x.to(device), batch_y.to(device)
-                val_pred = model(batch_x)
-                val_loss += criterion(val_pred, batch_y).item() * batch_x.size(0)
-        val_loss /= len(val_ds)
+        val_loss = validation_mse()
 
         # Log epoch metrics
         csv_writer.writerow([
@@ -393,24 +400,33 @@ def main():
         ckpt_best = f"models/{prefix}_best.pt"
         ckpt_final = f"models/{prefix}_final.pt"
         meta_path = f"models/{prefix}_meta.json"
-        if val_loss < best_val:
+        if math.isfinite(val_loss) and val_loss < best_val:
             best_val = val_loss
             torch.save(model.state_dict(), ckpt_best)
             if prefix == "pinn":
                 torch.save(model.state_dict(), "models/pinn_best.pt")
+            if args.lbfgs_finetune:
+                best_digest = hashlib.sha256(Path(ckpt_best).read_bytes()).digest()
 
+    csv_file.close()
     # Save final checkpoint
     torch.save(model.state_dict(), ckpt_final)
     if prefix == "pinn":
         torch.save(model.state_dict(), "models/pinn_final.pt")
 
     # Optional L‑BFGS fine‑tuning
-    if args.lbfgs_finetune:
-        print("\nStarting L‑BFGS fine‑tuning (5 iterations)…")
-        if os.path.exists(ckpt_best):
-            model.load_state_dict(torch.load(ckpt_best, map_location=device))
-        else:
-            print("Best checkpoint not found – skipping L‑BFGS.")
+    lbfgs_status = "disabled"
+    lbfgs_val_mse = None
+    if args.lbfgs_finetune and (best_digest is None or not Path(ckpt_best).is_file()):
+        lbfgs_status = "skipped"
+        print("No best checkpoint from this run – skipping L‑BFGS.")
+    elif args.lbfgs_finetune:
+        # Verify and load the same bytes, even if another run reuses the prefix.
+        checkpoint = Path(ckpt_best).read_bytes()
+        if hashlib.sha256(checkpoint).digest() != best_digest:
+            raise RuntimeError(f"Best checkpoint changed or corrupted: {ckpt_best}")
+        model.load_state_dict(torch.load(io.BytesIO(checkpoint), map_location=device, weights_only=True))
+        print("\nStarting L‑BFGS fine‑tuning (up to 3 batches, max_iter=5)…")
         lbfgs_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True)
         optimizer_lbfgs = optim.LBFGS(model.parameters(), max_iter=5, line_search_fn="strong_wolfe")
         for i, (batch_x, batch_y) in enumerate(lbfgs_loader):
@@ -428,9 +444,13 @@ def main():
                 loss.backward()
                 return loss
             optimizer_lbfgs.step(closure)
+        lbfgs_val_mse = validation_mse()
+        if not math.isfinite(lbfgs_val_mse) or not all(torch.isfinite(p).all() for p in model.parameters()):
+            raise RuntimeError("Refusing to save nonfinite L-BFGS result")
         ckpt_lbfgs = f"models/{prefix}_lbfgs.pt"
         torch.save(model.state_dict(), ckpt_lbfgs)
-        print(f"L‑BFGS fine‑tuned checkpoint saved to {ckpt_lbfgs}")
+        lbfgs_status = "completed"
+        print(f"L‑BFGS Val MSE: {lbfgs_val_mse:.6f} | Saved: {ckpt_lbfgs}")
 
     # Save training meta‑data JSON
     meta = {
@@ -446,16 +466,18 @@ def main():
         "n_layers": N_LAYERS if args.arch == "fcnn" else None,
         "n_blocks": 3 if args.arch != "fcnn" else None,
         "num_materials": NUM_MATERIALS,
-        "best_val_mse": best_val,
+        "best_val_mse": best_val if math.isfinite(best_val) else None,
         "adaptive_weighting": args.adaptive_weighting,
         "lbfgs_finetune": args.lbfgs_finetune,
+        "lbfgs_status": lbfgs_status,
+        "lbfgs_val_mse": lbfgs_val_mse,
     }
     with open(meta_path, "w") as f:
         json.dump(meta, f, indent=2)
 
-    csv_file.close()
     print(f"\nTraining finished – log written to {csv_path}\nBest Val MSE: {best_val:.6f}")
-    print(f"Saved: {ckpt_best}, {ckpt_final}, {meta_path}")
+    saved_best = f"{ckpt_best}, " if lbfgs_status != "skipped" and math.isfinite(best_val) else ""
+    print(f"Saved: {saved_best}{ckpt_final}, {meta_path}")
 
 if __name__ == "__main__":
     main()

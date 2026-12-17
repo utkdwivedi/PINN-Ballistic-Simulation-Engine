@@ -81,6 +81,9 @@ def test_physics_training_log_matches_checkpoint(training_run, monkeypatch):
     train_pinn.main()
     meta = _check_checkpoint("trial", training_run)
     assert meta["adaptive_weighting"] is True
+    assert meta["lbfgs_status"] == "disabled"
+    assert meta["lbfgs_val_mse"] is None
+    assert not Path("models/trial_lbfgs.pt").exists()
     [log] = Path("results/reports/training_logs").glob("*.csv")
     with log.open(newline="") as stream:
         rows = list(csv.DictReader(stream))
@@ -119,3 +122,83 @@ def test_gradient_norms_before_and_after_clipping(training_run, monkeypatch, lim
     for index, column in enumerate(("grad_norm_pre_clip", "grad_norm")):
         expected = (10 * measured[0][index] + 6 * measured[1][index]) / 16
         assert float(row[column]) == pytest.approx(expected, rel=1e-5, abs=1e-6)
+
+
+@pytest.mark.parametrize("case", ["missing", "stale", "corrupt", "replaced"])
+def test_lbfgs_requires_current_best(training_run, monkeypatch, case):
+    import json
+
+    best = Path("models/trial_best.pt")
+    best.parent.mkdir()
+    if case == "stale":
+        best.write_bytes(b"previous run")
+        # A nonfinite validation result cannot establish a new best.
+        original = torch.nn.MSELoss.forward
+
+        def invalid_validation(self, pred, target):
+            if not torch.is_grad_enabled():
+                return pred.new_tensor(float("nan"))
+            return original(self, pred, target)
+
+        monkeypatch.setattr(torch.nn.MSELoss, "forward", invalid_validation)
+
+    save = torch.save
+
+    def after_adam(state, path):
+        save(state, path)
+        if Path(path).name == "trial_final.pt":
+            if case == "missing":
+                best.unlink()
+            elif case == "corrupt":
+                best.write_bytes(b"corrupted")
+            elif case == "replaced":
+                save(train_pinn.BallisticHardPINN().state_dict(), best)
+
+    monkeypatch.setattr(torch, "save", after_adam)
+    monkeypatch.setattr(torch.optim, "LBFGS", lambda *a, **kw: pytest.fail("unexpected optimizer"))
+    monkeypatch.setattr(sys, "argv", ["train_pinn", "--epochs", "1", "--batch_size", "8",
+                                      "--save_prefix", "trial", "--lbfgs_finetune"])
+    if case in ("corrupt", "replaced"):
+        with pytest.raises(RuntimeError, match="trial_best.pt"):
+            train_pinn.main()
+    else:
+        train_pinn.main()
+        meta = json.loads(Path("models/trial_meta.json").read_text())
+        assert meta["lbfgs_finetune"] is True
+        assert meta["lbfgs_status"] == "skipped"
+        assert meta["lbfgs_val_mse"] is None
+        if case == "stale":
+            assert best.read_bytes() == b"previous run"
+    assert Path("models/trial_final.pt").is_file()
+    assert not Path("models/trial_lbfgs.pt").exists()
+
+
+def test_lbfgs_validation_matches_saved_model(training_run, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["train_pinn", "--epochs", "1", "--batch_size", "4",
+                                      "--save_prefix", "trial", "--lbfgs_finetune"])
+    train_pinn.main()
+    meta = _check_checkpoint("trial", training_run)
+    assert meta["lbfgs_finetune"] is True
+    assert meta["lbfgs_status"] == "completed"
+    model, _ = infer.load_model("models/trial_lbfgs.pt", "models/trial_meta.json")
+    inputs, targets = training_run[:]
+    with torch.no_grad():
+        mse = torch.nn.functional.mse_loss(model(inputs), targets).item()
+    assert math.isfinite(mse)
+    assert meta["lbfgs_val_mse"] == pytest.approx(mse, rel=1e-5, abs=1e-8)
+    assert meta["lbfgs_val_mse"] != meta["best_val_mse"]
+
+
+def test_lbfgs_rejects_nonfinite_result(training_run, monkeypatch):
+    def poison(self, closure):
+        with torch.no_grad():
+            self.param_groups[0]["params"][0].fill_(float("nan"))
+
+    monkeypatch.setattr(torch.optim.LBFGS, "step", poison)
+    monkeypatch.setattr(sys, "argv", ["train_pinn", "--epochs", "1", "--batch_size", "8",
+                                      "--save_prefix", "trial", "--lbfgs_finetune"])
+    with pytest.raises(RuntimeError, match="nonfinite"):
+        train_pinn.main()
+    assert not Path("models/trial_lbfgs.pt").exists()
+    assert Path("models/trial_best.pt").is_file()
+    assert Path("models/trial_final.pt").is_file()

@@ -96,6 +96,38 @@ def test_inference_physical_bounds():
     assert 0.0 <= res["damage"] <= 1.0, f"Expected damage in [0, 1], got {res['damage']}"
 
 
+def test_batchnorm_physics_loss_uses_own_row_derivatives():
+    """Perturb one coordinate at a time, keeping the other batch members fixed."""
+    from scripts.train import train_pinn as train
+
+    with torch.random.fork_rng(devices=[]):
+        torch.default_generator.manual_seed(0)
+        model = train.BallisticPINN(hidden_dim=8, n_layers=1).double().train()
+        batch = torch.rand(4, 6, dtype=torch.float64)
+    batch[:, 3] = 0
+    materials = {
+        "A": train.MAT_A, "B": train.MAT_B, "n": train.MAT_N, "C": train.MAT_C_JC,
+        "m": train.MAT_M, "T_melt": train.MAT_TMELT, "rho": train.MAT_RHO, "Cp": train.MAT_CP,
+    }
+    x = batch[:, 5:].clone().requires_grad_()
+    preds = model(torch.cat([batch[:, :5], x], dim=1))
+    loss, components = train.compute_physics_loss(preds, x, batch, materials, "cpu", model=model)
+
+    with torch.no_grad():
+        slopes = torch.empty_like(preds)
+        for i in range(len(batch)):
+            delta = torch.zeros_like(batch)
+            delta[i, 5] = 1e-6
+            slopes[i] = (model(batch + delta)[i] - model(batch - delta)[i]) / 2e-6
+
+    # Independent rows with the same values and finite-difference slopes.
+    local = preds.detach() + slopes * (x - x.detach())
+    _, expected = train.compute_physics_loss(local, x, batch, materials, "cpu")
+    assert components == pytest.approx(expected, rel=1e-6, abs=1e-10)
+    loss.backward()
+    assert all(p.grad is not None and torch.isfinite(p.grad).all() for p in model.parameters())
+
+
 def test_compute_physics_loss_well_conditioned(mini_dataset):
     """Verify that the non-dimensionalized physics loss produces well-conditioned, non-divergent loss."""
     from scripts.train.train_pinn import (
@@ -130,7 +162,7 @@ def test_compute_physics_loss_well_conditioned(mini_dataset):
     bx_grad = torch.cat([bx[:, :5], x_mm], dim=1)
     preds = model(bx_grad)
 
-    loss_phys, loss_components = compute_physics_loss(preds, x_mm, bx, mat_tensors, device)
+    loss_phys, loss_components = compute_physics_loss(preds, x_mm, bx, mat_tensors, device, model=model)
     assert not torch.isnan(loss_phys), "Physics loss returned NaN"
     assert not torch.isinf(loss_phys), "Physics loss returned Inf"
     assert loss_phys.item() < 100.0, f"Physics loss is un-normalized or exploding: {loss_phys.item()}"

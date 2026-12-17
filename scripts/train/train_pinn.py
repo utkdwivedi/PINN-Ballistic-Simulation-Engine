@@ -22,6 +22,7 @@ import os
 
 import torch
 from torch import nn, optim
+from torch.utils.checkpoint import checkpoint
 from torch.utils.data import DataLoader
 
 from ballistic.dataloader import (
@@ -128,7 +129,8 @@ class BallisticPINN(nn.Module):
 # Physics loss computation (returns loss and component magnitudes)
 # -------------------------------------------------------------------
 
-def compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device):
+def compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device, *, model=None):
+    """Pass the producing model for training-mode BallisticPINN batches."""
     V_norm = preds_norm[:, 0:1]
     sigma_norm = preds_norm[:, 1:2]
     T_norm = preds_norm[:, 2:3]
@@ -145,11 +147,24 @@ def compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device):
     # x_mm → x_m for momentum residual (input column 5 is normalised mm range)
     x_m = batch_x[:, 5:6] * 0.1  # [0, 1] → [0, 0.1] m
 
-    # Spatial derivatives via autograd
-    ones = torch.ones_like(V)
-    dV_dx = torch.autograd.grad(V, x_mm, grad_outputs=ones, create_graph=True)[0]
-    dT_dx = torch.autograd.grad(T, x_mm, grad_outputs=ones, create_graph=True)[0]
-    deps_dx = torch.autograd.grad(eps, x_mm, grad_outputs=ones, create_graph=True)[0]
+    def spatial_grad(values):
+        if isinstance(model, BallisticPINN) and model.training:
+            # BatchNorm couples rows. Keep only d values[i] / d x[i] from each
+            # reverse pass, using the original batch and its statistics.
+            # Recompute derivative intermediates during backward instead of
+            # retaining a full batch's activations for every output row.
+            def own_row(value, index):
+                return torch.autograd.grad(value, x_mm, create_graph=True)[0][index].clone()
+
+            return torch.stack([
+                checkpoint(own_row, value, i, use_reentrant=False, preserve_rng_state=False)
+                for i, value in enumerate(values)
+            ])
+        return torch.autograd.grad(values, x_mm, torch.ones_like(values), create_graph=True)[0]
+
+    dV_dx = spatial_grad(V)
+    dT_dx = spatial_grad(T)
+    deps_dx = spatial_grad(eps)
     # Convert derivative units: per‑norm‑x → per‑metre (scale = 10)
     scale = 10.0
     dV_dx = dV_dx * scale
@@ -305,7 +320,7 @@ def main():
             preds_norm = model(batch_x_adj)
 
             loss_data = criterion(preds_norm, batch_y)
-            loss_phys, comps = compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device)
+            loss_phys, comps = compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device, model=model)
 
             # Simple adaptive weighting (balance scales)
             if args.adaptive_weighting:
@@ -402,7 +417,7 @@ def main():
                 batch_x_adj = torch.cat([batch_x[:, :5], x_mm], dim=1)
                 preds_norm = model(batch_x_adj)
                 loss_data = criterion(preds_norm, batch_y)
-                loss_phys, _ = compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device)
+                loss_phys, _ = compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device, model=model)
                 loss = loss_data + loss_phys
                 loss.backward()
                 return loss

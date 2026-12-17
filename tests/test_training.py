@@ -127,6 +127,41 @@ def test_batchnorm_physics_loss_uses_own_row_derivatives():
     assert all(p.grad is not None and torch.isfinite(p.grad).all() for p in model.parameters())
 
 
+def test_batchnorm_chunked_gradients_match_individual_rows():
+    """Check the mixed parameter derivatives, including a short final chunk."""
+    from scripts.train import train_pinn as train
+
+    with torch.random.fork_rng(devices=[]):
+        torch.default_generator.manual_seed(3)
+        model = train.BallisticPINN(hidden_dim=8, n_layers=2).double().train()
+        batch = torch.rand(35, 6, dtype=torch.float64)
+    batch[:, 3] = 0
+    materials = {
+        "A": train.MAT_A, "B": train.MAT_B, "n": train.MAT_N, "C": train.MAT_C_JC,
+        "m": train.MAT_M, "T_melt": train.MAT_TMELT, "rho": train.MAT_RHO, "Cp": train.MAT_CP,
+    }
+    x = batch[:, 5:].clone().requires_grad_()
+    preds = model(torch.cat([batch[:, :5], x], dim=1))
+    buffers = {name: value.clone() for name, value in model.named_buffers()}
+
+    # Give each output an independent coordinate with its exact diagonal slope.
+    slopes = torch.stack([
+        torch.stack([torch.autograd.grad(row[j], x, create_graph=True)[0][i, 0]
+                     for j in (0, 2, 3)])
+        for i, row in enumerate(preds)
+    ])
+    coord = x.detach().requires_grad_()
+    local = preds.clone()
+    local[:, [0, 2, 3]] += slopes * (coord - coord.detach())
+    reference, _ = train.compute_physics_loss(local, coord, batch, materials, "cpu")
+    expected = torch.autograd.grad(reference, tuple(model.parameters()), retain_graph=True)
+    loss, _ = train.compute_physics_loss(preds, x, batch, materials, "cpu", model=model)
+    actual = torch.autograd.grad(loss, tuple(model.parameters()))
+    torch.testing.assert_close(loss, reference, rtol=1e-10, atol=1e-12)
+    torch.testing.assert_close(actual, expected, rtol=1e-9, atol=1e-10)
+    torch.testing.assert_close(dict(model.named_buffers()), buffers, rtol=0, atol=0)
+
+
 def test_physics_loss_scaling_matches_analytic_profile():
     """Check each dimensionless MSE against NumPy with known spatial slopes."""
     from ballistic.physics import residuals

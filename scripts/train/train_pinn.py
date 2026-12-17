@@ -153,16 +153,21 @@ def compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device, *, mode
 
     def spatial_grad(values):
         if isinstance(model, BallisticPINN) and model.training:
-            # BatchNorm couples rows. Keep only d values[i] / d x[i] from each
-            # reverse pass, using the original batch and its statistics.
-            # Recompute derivative intermediates during backward instead of
-            # retaining a full batch's activations for every output row.
-            def own_row(value, index):
-                return torch.autograd.grad(value, x_mm, create_graph=True)[0][index].clone()
+            # BatchNorm couples rows. Vectorize independent reverse passes on
+            # the original graph, keeping only d values[i] / d x[i].
+            def diagonal(block, start):
+                def reverse(seed):
+                    return torch.autograd.grad(block, x_mm, seed, create_graph=True)[0]
 
-            return torch.stack([
-                checkpoint(own_row, value, i, use_reentrant=False, preserve_rng_state=False)
-                for i, value in enumerate(values)
+                seeds = torch.eye(len(block), device=block.device, dtype=block.dtype)
+                grads = torch.vmap(reverse)(seeds.unsqueeze(-1))
+                return grads[:, start:start + len(block), 0].diagonal().clone().unsqueeze(1)
+
+            # Bound simultaneous reverse passes and recompute them on backward.
+            chunk = min(32, max(1, 2048 // len(values)))
+            return torch.cat([
+                checkpoint(diagonal, values[i:i + chunk], i, use_reentrant=False, preserve_rng_state=False)
+                for i in range(0, len(values), chunk)
             ])
         return torch.autograd.grad(values, x_mm, torch.ones_like(values), create_graph=True)[0]
 

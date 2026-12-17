@@ -78,6 +78,26 @@ jobs:
           python -m pytest tests/ -v -ra --junitxml=test-results.xml \
             --cov=. --cov-report=xml --cov-report=term-missing --cov-fail-under=80
 
+      - name: Report production coverage including unexecuted files
+        if: always()
+        shell: python
+        run: |
+          import subprocess
+          from pathlib import Path
+          import coverage
+
+          files = subprocess.check_output([
+              "git", "ls-files", "-z", "ballistic/*.py", "scripts/*.py", "app/*.py"
+          ]).decode().split("\0")[:-1]
+          cov = coverage.Coverage()
+          cov.load()
+          if not files or not cov.get_data().measured_files():
+              raise SystemExit("Missing production sources or coverage data")
+          report = Path("production-coverage.txt")
+          with report.open("w", encoding="utf-8") as output:
+              cov.report(morfs=files, file=output, show_missing=True, precision=2)
+          print(report.read_text(encoding="utf-8"))
+
       - name: Require data-dependent tests to pass
         if: always()
         shell: python
@@ -107,6 +127,7 @@ jobs:
           path: |
             test-results.xml
             coverage.xml
+            production-coverage.txt
           if-no-files-found: error
 
       - name: Upload coverage to Codecov

@@ -49,7 +49,7 @@ def test_partial_failure_stops_comparison(csv_file, monkeypatch, name, problem):
     csv_file.write_text(HEADER + ROW + ROW.replace("500", "600"))
 
     def incomplete(data):
-        results = [(row, 100.0) for row in data]
+        results: list[tuple[dict, float | str]] = [(row, 100.0) for row in data]
         if problem == "missing":
             return results[:1]
         if problem == "reordered":

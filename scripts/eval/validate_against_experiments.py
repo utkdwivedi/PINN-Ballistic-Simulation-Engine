@@ -106,7 +106,7 @@ def run_pinn(data, checkpoint_path="models/hardpinn.pt"):
             pred = model(inp_tensor)
         # The network predicts normalized trajectory velocity. Apply the same
         # post-exit momentum adjustment as simulate_ballistic_impact exactly once.
-        exit_ms = pred[0, TARGET_COLS.index("V_ms")].item() * model.v_max_target.item()
+        exit_ms = pred[0, TARGET_COLS.index("V_ms")].item() * model.get_buffer("v_max_target").item()
         mass_kg = rec["projectile_mass_g"] * 1e-3
         plug_kg = _plug_mass(rec["projectile_diameter_mm"] * 0.5e-3,
                              rec["thickness_mm"] * 1e-3, MATERIALS[rec["material"]]["rho"])

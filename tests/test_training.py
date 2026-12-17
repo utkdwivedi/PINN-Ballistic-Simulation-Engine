@@ -152,14 +152,16 @@ def test_physics_loss_scaling_matches_analytic_profile():
     strain, damage = 0.1 + 2 * q, 0.2 * q
     props = {key: float(value[0]) for key, value in materials.items()}
     rate = velocity / (0.3965 * 0.00762 * np.sqrt(3))
+    strain_slope = np.full_like(q, 20)
     raw = {
         "jc": residuals.jc_constitutive_residual_np(
             stress, strain, rate, temperature, damage, props["A"], props["B"],
             props["n"], props["C"], props["m"], props["T_melt"]),
         "momentum": residuals.momentum_residual_np(
-            q / 10, velocity, -6000, stress, damage, 0.00762, 0.02505, 0.0079),
-        "strain": residuals.strain_residual_np(20, 0.00762),
-        "energy": residuals.energy_residual_np(9200, stress, damage, 20, props["rho"], props["Cp"]),
+            q / 10, velocity, np.full_like(q, -6000), stress, damage, 0.00762, 0.02505, 0.0079),
+        "strain": residuals.strain_residual_np(strain_slope, 0.00762),
+        "energy": residuals.energy_residual_np(
+            np.full_like(q, 9200), stress, damage, strain_slope, props["rho"], props["Cp"]),
     }
     scales = {"jc": 1000, "momentum": 500000, "strain": 2500, "energy": 1000000}
     expected = {key: np.mean((value / scales[key]) ** 2) for key, value in raw.items()}

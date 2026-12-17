@@ -128,8 +128,49 @@ def test_batchnorm_physics_loss_uses_own_row_derivatives():
     assert all(p.grad is not None and torch.isfinite(p.grad).all() for p in model.parameters())
 
 
+def test_physics_loss_scaling_matches_analytic_profile():
+    """Check each dimensionless MSE against NumPy with known spatial slopes."""
+    from ballistic.physics import residuals
+    from scripts.train import train_pinn as train
+
+    materials = {
+        "A": train.MAT_A, "B": train.MAT_B, "n": train.MAT_N, "C": train.MAT_C_JC,
+        "m": train.MAT_M, "T_melt": train.MAT_TMELT, "rho": train.MAT_RHO, "Cp": train.MAT_CP,
+    }
+    batch = torch.zeros(2, 6, dtype=torch.float64)
+    batch[:, 0] = 0.5
+    batch[:, 5] = torch.tensor([0.05, 0.2], dtype=batch.dtype)
+    x = batch[:, 5:].clone().requires_grad_()
+    preds = torch.cat([
+        0.3 - 0.2 * x, 0.1 + x, 0.15 + 0.4 * x, torch.log1p(0.1 + 2 * x) / 6, 0.2 * x,
+    ], dim=1)
+    loss, components = train.compute_physics_loss(preds, x, batch, materials, "cpu")
+
+    # One normalized coordinate unit is 0.1 m. The physical slopes are
+    # dV/dx = -6000, dT/dx = 9200 and d(strain)/dx = 20 per metre.
+    q = batch[:, 5].numpy()
+    velocity, stress, temperature = 900 - 600 * q, 300 + 3000 * q, 545 + 920 * q
+    strain, damage = 0.1 + 2 * q, 0.2 * q
+    props = {key: float(value[0]) for key, value in materials.items()}
+    rate = velocity / (0.3965 * 0.00762 * np.sqrt(3))
+    raw = {
+        "jc": residuals.jc_constitutive_residual_np(
+            stress, strain, rate, temperature, damage, props["A"], props["B"],
+            props["n"], props["C"], props["m"], props["T_melt"]),
+        "momentum": residuals.momentum_residual_np(
+            q / 10, velocity, -6000, stress, damage, 0.00762, 0.02505, 0.0079),
+        "strain": residuals.strain_residual_np(20, 0.00762),
+        "energy": residuals.energy_residual_np(9200, stress, damage, 20, props["rho"], props["Cp"]),
+    }
+    scales = {"jc": 1000, "momentum": 500000, "strain": 2500, "energy": 1000000}
+    expected = {key: np.mean((value / scales[key]) ** 2) for key, value in raw.items()}
+    assert components == pytest.approx(expected, rel=1e-6)
+    assert loss.item() == pytest.approx(sum(expected.values()), rel=1e-6)
+    assert loss.item() < 100.0
+
+
 def test_compute_physics_loss_well_conditioned(mini_dataset):
-    """Verify that the non-dimensionalized physics loss produces well-conditioned, non-divergent loss."""
+    """Stress-test forward and backward finiteness on the original high-loss batch."""
     from scripts.train.train_pinn import (
         MAT_A,
         MAT_B,
@@ -143,14 +184,11 @@ def test_compute_physics_loss_well_conditioned(mini_dataset):
         compute_physics_loss,
     )
     device = "cpu"
-    # Seed model init for reproducibility. Fresh random inits can produce
-    # extreme outputs that blow up the loss (inherent to PINNs); gradient
-    # clipping in the training loop handles this. The test verifies that
-    # the loss function itself is well-conditioned for a typical init.
+    # Scaling residuals does not bound an untrained model's spatial derivatives.
     torch.manual_seed(3)
     model = BallisticPINN()
     loader = DataLoader(Subset(mini_dataset, range(min(32, len(mini_dataset)))), batch_size=32)
-    bx, by = next(iter(loader))
+    bx, _ = next(iter(loader))
 
     mat_tensors = {
         "A": MAT_A.to(device), "B": MAT_B.to(device), "n": MAT_N.to(device),
@@ -163,12 +201,13 @@ def test_compute_physics_loss_well_conditioned(mini_dataset):
     preds = model(bx_grad)
 
     loss_phys, loss_components = compute_physics_loss(preds, x_mm, bx, mat_tensors, device, model=model)
-    assert not torch.isnan(loss_phys), "Physics loss returned NaN"
-    assert not torch.isinf(loss_phys), "Physics loss returned Inf"
-    assert loss_phys.item() < 100.0, f"Physics loss is un-normalized or exploding: {loss_phys.item()}"
-    # Sanity-check components
-    assert all(not torch.isnan(torch.tensor(v)) for v in loss_components.values())
-    assert all(not torch.isinf(torch.tensor(v)) for v in loss_components.values())
+    assert torch.isfinite(loss_phys), loss_phys
+    for name, value in loss_components.items():
+        assert np.isfinite(value), (name, value)
+    assert loss_phys.item() == pytest.approx(sum(loss_components.values()), rel=1e-6)
+    loss_phys.backward()
+    for name, parameter in model.named_parameters():
+        assert parameter.grad is not None and torch.isfinite(parameter.grad).all(), name
 
 
 def test_hard_pinn_supervised_loss_decreases(mini_dataset):

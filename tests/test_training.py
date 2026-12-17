@@ -309,3 +309,40 @@ def test_hard_pinn_physics_loss_well_conditioned(mini_dataset):
     assert all(not torch.isnan(torch.tensor(v)) for v in loss_components.values())
     assert all(not torch.isinf(torch.tensor(v)) for v in loss_components.values())
 
+
+def test_hard_pinn_multi_seed_diagnostics(mini_dataset, record_testsuite_property):
+    """Report initialization sensitivity on fixed rows. Run with pytest -s for details."""
+    from scripts.train import train_pinn as train
+
+    batch, _ = mini_dataset[:32]
+    materials = {
+        "A": train.MAT_A, "B": train.MAT_B, "n": train.MAT_N, "C": train.MAT_C_JC,
+        "m": train.MAT_M, "T_melt": train.MAT_TMELT, "rho": train.MAT_RHO, "Cp": train.MAT_CP,
+    }
+    losses = []
+    for seed in range(20):
+        torch.default_generator.manual_seed(seed)
+        model = train.BallisticHardPINN()
+        x = batch[:, 5:].clone().requires_grad_()
+        preds = model(torch.cat([batch[:, :5], x], dim=1))
+        assert torch.isfinite(preds).all(), f"seed={seed}: nonfinite predictions"
+        loss, components = train.compute_physics_loss(preds, x, batch, materials, "cpu", model=model)
+        assert torch.isfinite(loss), f"seed={seed}: loss={loss.item()}"
+        for name, value in components.items():
+            assert np.isfinite(value), f"seed={seed}: {name}={value}"
+        loss.backward()
+        for name, param in model.named_parameters():
+            assert param.grad is not None and torch.isfinite(param.grad).all(), f"seed={seed}: {name}"
+
+        losses.append(loss.item())
+        details = f"loss={loss.item()} components={components}"
+        record_testsuite_property(f"hard_pinn_seed_{seed}", details)
+        print(f"seed={seed} {details}")
+
+    # The existing < 10 assertion covers a specific initialization, not every random draw.
+    high = [seed for seed, value in enumerate(losses) if value >= 10.0]
+    summary = (f"min={min(losses)} median={np.median(losses)} max={max(losses)} "
+               f"seeds with loss >= 10: {high}")
+    record_testsuite_property("hard_pinn_seed_summary", summary)
+    print(summary)
+

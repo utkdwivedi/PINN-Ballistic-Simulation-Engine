@@ -3,7 +3,6 @@ Regression tests for training scripts and inference pipeline.
 Verifies that the fixes to train_simple_nn.py, train_pinn_demo.py,
 and infer.py produce valid, non-NaN results on test data.
 """
-import os
 
 import numpy as np
 import pytest
@@ -14,14 +13,11 @@ from ballistic.dataloader import BallisticPINNDataset
 
 
 @pytest.fixture
-def mini_dataset():
-    """Use validation dataset from pinn_data/val or pinn_data/train."""
-    data_dir = "pinn_data/val"
-    if not os.path.exists(data_dir):
-        data_dir = "pinn_data/train"
-    if not os.path.exists(data_dir):
-        pytest.skip("No pinn_data/ directory found (run data_gen.py first)")
-    return BallisticPINNDataset(data_dir, normalize=True)
+def mini_dataset(generated_data):
+    """Keep CPU initialization and shuffling independent of test order."""
+    with torch.random.fork_rng(devices=[]):
+        torch.default_generator.manual_seed(0)
+        yield BallisticPINNDataset(generated_data / "val", normalize=True)
 
 
 def test_model_forward_no_nan(mini_dataset):

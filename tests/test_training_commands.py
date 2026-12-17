@@ -32,6 +32,37 @@ def training_run(tmp_path, generated_data, monkeypatch):
         yield BallisticPINNDataset("pinn_data/val")
 
 
+@pytest.mark.parametrize("trainer, options, prefix", [
+    (train_fcnn, ["--arch", "fcnn"], "fcnn"),
+    (train_fcnn, ["--arch", "fcnn", "--save_prefix", "custom"], "custom"),
+    (train_pinn, [], "pinn"),
+    (train_pinn, ["--save_prefix", "custom"], "custom"),
+], ids=["supervised-default", "supervised-custom", "physics-default", "physics-custom"])
+def test_checkpoint_writes(training_run, monkeypatch, trainer, options, prefix):
+    saves = []
+    save = torch.save
+
+    def record_save(state, path):
+        saves.append(Path(path).resolve())
+        save(state, path)
+
+    monkeypatch.setattr(torch, "save", record_save)
+    monkeypatch.setattr(sys, "argv", ["train", "--epochs", "1", "--batch_size", "8", *options])
+    trainer.main()
+
+    directory = Path("models").resolve()
+    expected = [directory / f"{prefix}_best.pt", directory / f"{prefix}_final.pt"]
+    if prefix == "fcnn":
+        expected.append(directory / "fcnn_baseline.pt")
+    assert sorted(saves) == sorted(expected)
+    assert (directory / f"{prefix}_meta.json").is_file()
+    # With one epoch, best, final and any compatibility alias must agree.
+    best = torch.load(expected[0], map_location="cpu", weights_only=True)
+    for path in expected[1:]:
+        state = torch.load(path, map_location="cpu", weights_only=True)
+        torch.testing.assert_close(state, best, rtol=0, atol=0)
+
+
 def _check_checkpoint(prefix, dataset):
     model, meta = infer.load_model(f"models/{prefix}_best.pt", f"models/{prefix}_meta.json")
     assert not model.training

@@ -185,14 +185,11 @@ def main():
         if val_loss < best_val:
             best_val = val_loss
             torch.save(model.state_dict(), best_ckpt)
-            if prefix == "fcnn":
-                torch.save(model.state_dict(), "models/fcnn_best.pt")
 
     # Save final model
     torch.save(model.state_dict(), final_ckpt)
     if prefix == "fcnn":
         torch.save(model.state_dict(), "models/fcnn_baseline.pt")
-        torch.save(model.state_dict(), "models/fcnn_final.pt")
 
     # Save normalization metadata
     norm_meta = {

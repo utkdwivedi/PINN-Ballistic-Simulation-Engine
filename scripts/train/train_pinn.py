@@ -403,16 +403,12 @@ def main():
         if math.isfinite(val_loss) and val_loss < best_val:
             best_val = val_loss
             torch.save(model.state_dict(), ckpt_best)
-            if prefix == "pinn":
-                torch.save(model.state_dict(), "models/pinn_best.pt")
             if args.lbfgs_finetune:
                 best_digest = hashlib.sha256(Path(ckpt_best).read_bytes()).digest()
 
     csv_file.close()
     # Save final checkpoint
     torch.save(model.state_dict(), ckpt_final)
-    if prefix == "pinn":
-        torch.save(model.state_dict(), "models/pinn_final.pt")
 
     # Optional L‑BFGS fine‑tuning
     lbfgs_status = "disabled"

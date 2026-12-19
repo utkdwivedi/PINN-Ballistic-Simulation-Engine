@@ -1,36 +1,51 @@
-<div align="center">
-
-# ⚡ PINN Ballistic Simulation Engine
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/ui/hero-night.svg">
+  <img src="assets/ui/hero-day.svg" width="100%" alt="PINN Ballistic Simulation Engine">
+</picture>
 
 **A High-Performance Continuum Impact Mechanics Engine & Hard-Constrained Physics-Informed Neural Network (Hard-PINN) Surrogate**
 
-[![Python 3.10 | 3.11 | 3.12](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
-[![PyTorch 2.0+](https://img.shields.io/badge/PyTorch-2.0+-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](https://pytorch.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](https://opensource.org/licenses/MIT)
-[![CI Tests](https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine/actions/workflows/tests.yml)
-[![Code Style: Ruff](https://img.shields.io/badge/Code%20Style-Ruff-000000.svg?style=flat-square&logo=ruff&logoColor=white)](https://github.com/astral-sh/ruff)
-[![Type Checking: Mypy](https://img.shields.io/badge/Type%20Checking-Mypy-blue.svg?style=flat-square)](https://mypy-lang.org/)
+<div align="center">
 
-<p align="center">
-  <a href="#-overview">Overview</a> •
-  <a href="#-performance-snapshot">Performance Snapshot</a> •
-  <a href="#-key-capabilities">Key Capabilities</a> •
-  <a href="#-system-architecture">Architecture</a> •
-  <a href="#-governing-physics--pde-formulation">Physics Formulation</a> •
-  <a href="#-computational-performance--benchmarks">Benchmarks</a> •
-  <a href="#-quick-start--installation">Installation</a> •
-  <a href="#-usage-guide--cli-reference">Usage Guide</a> •
-  <a href="#-interactive-web-demos">Interactive Demos</a> •
-  <a href="#-materials-database">Materials</a> •
-  <a href="#-publication-figures--gallery">Figures</a> •
-  <a href="#-verification--testing">Testing</a>
-</p>
-
----
+[![Python 3.10+](assets/ui/python.svg)](https://www.python.org/)
+[![PyTorch 2+](assets/ui/torch.svg)](https://pytorch.org/)
+[![MIT](assets/ui/license.svg)](LICENSE)
+[![CI tests](assets/ui/tests.svg)](https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine/actions/workflows/tests.yml)
+[![Ruff](assets/ui/ruff.svg)](https://github.com/astral-sh/ruff)
+[![Mypy](assets/ui/mypy.svg)](https://mypy-lang.org/)
 
 </div>
 
-## 📌 Overview
+<img src="assets/ui/hud.svg" width="100%" alt="Repository counters for test definitions, stars, configured materials and UTC update date">
+
+<sub>SCORE counts test definitions, including parametrized tests once each. COINS counts GitHub stars. WORLD counts configured materials. TIME shows the UTC refresh date.</sub>
+
+## Level select
+
+<table>
+<tr>
+<td width="50%" align="center"><a href="#overview"><img src="assets/ui/icon-1-1.svg" width="48" alt="Overview icon"><br>1-1 Overview</a></td>
+<td width="50%" align="center"><a href="#quick-start"><img src="assets/ui/icon-1-2.svg" width="48" alt="Quick start icon"><br>1-2 Quick start</a></td>
+</tr>
+<tr>
+<td width="50%" align="center"><a href="#usage"><img src="assets/ui/icon-1-3.svg" width="48" alt="Usage icon"><br>1-3 Usage</a></td>
+<td width="50%" align="center"><a href="#architecture"><img src="assets/ui/icon-2-1.svg" width="48" alt="Architecture icon"><br>2-1 Architecture</a></td>
+</tr>
+<tr>
+<td width="50%" align="center"><a href="#physics"><img src="assets/ui/icon-2-2.svg" width="48" alt="Physics icon"><br>2-2 Physics</a></td>
+<td width="50%" align="center"><a href="#testing"><img src="assets/ui/icon-3-1.svg" width="48" alt="Testing icon"><br>3-1 Testing</a></td>
+</tr>
+<tr>
+<td width="50%" align="center"><a href="#evidence-status"><img src="assets/ui/icon-3-2.svg" width="48" alt="Evidence status icon"><br>3-2 Evidence status</a></td>
+<td width="50%" align="center"><a href="#contribute"><img src="assets/ui/icon-4-1.svg" width="48" alt="Contribute icon"><br>4-1 Contribute</a></td>
+</tr>
+</table>
+
+<img src="assets/ui/divider.svg" width="100%" alt="Brick and ground divider">
+
+<a id="overview"></a>
+
+## ![World 1-1 · Overview](assets/ui/level-1-1.svg)
 
 The **Ballistic Simulation Engine** is a research codebase containing a numerical model and a neural surrogate. Its implementation and historical reports are provided for review. Independent experimental accuracy, generalization and deployment readiness have not been established.
 
@@ -49,17 +64,19 @@ See the [scientific audit status](reports/FINAL_REPORT.md#scientific-audit-statu
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
----
+<img src="assets/ui/divider.svg" width="100%" alt="Brick and ground divider">
 
 For dataset audit status, experimental validation, calibration scope and the reported FCNN comparison, see the [scientific audit status](reports/FINAL_REPORT.md#scientific-audit-status).
 
-## ⚡ Performance Snapshot
+<img src="assets/ui/divider.svg" width="100%" alt="Brick and ground divider">
+
+### ⚡ Performance Snapshot
 
 The historical [latency record](reports/latency_benchmark.json) has unresolved benchmark provenance and terminology inconsistencies. See [benchmark notes](reports/latency_benchmark.md). The figures are not independently verified performance guarantees.
 
----
+<img src="assets/ui/divider.svg" width="100%" alt="Brick and ground divider">
 
-## 🔬 Key Capabilities
+### 🔬 Key Capabilities
 
 <table>
 <tr>
@@ -104,90 +121,11 @@ The historical [latency record](reports/latency_benchmark.json) has unresolved b
 </tr>
 </table>
 
----
+<img src="assets/ui/divider.svg" width="100%" alt="Brick and ground divider">
 
-## 🏗️ System Architecture
+<a id="quick-start"></a>
 
-The project is structured into three cooperating layers: a high-rate continuum physics engine, a differentiable neural surrogate pipeline, and an interactive deployment suite.
-
-```mermaid
-flowchart TD
-    subgraph DataGen["1. High-Rate Continuum Mechanics Engine"]
-        LHS["Latin Hypercube Sampler (5D)\n[h, V0, θ, Material, T0]"] --> ODE["Numba JIT ODE Integration\nFixed dx = 0.01 mm"]
-        MAT["Materials Database\n(Johnson-Cook & Cowper-Symonds)"] --> ODE
-        ODE --> SHARDS["Parquet Data Shards\n(Normalized Features & Targets)"]
-    end
-
-    subgraph Modeling["2. Physics-Informed Neural Network (Hard-PINN)"]
-        SHARDS --> LOADER["PyTorch BallisticPINNDataset\n(Batching & Dynamic Un-normalization)"]
-        LOADER --> RESMLP["ResMLP Backbone\n(LayerNorm + GELU + ResBlocks)"]
-        RESMLP --> ANSATZ["Exact Boundary Ansatz Layer\nAlgebraic Enforcement at x=0"]
-        ANSATZ --> PREDS["Predicted Transient Trajectory\n[V(x), σ(x), T(x), ε(x), D(x)]"]
-        PREDS --> AUTOGRAD["Autograd Differential Operators\n∂V/∂x, ∂T/∂x, ∂ε/∂x"]
-        AUTOGRAD --> LOSS["Composite Loss Function\nL_data + L_JC + L_mom + L_energy + L_strain"]
-        LOSS --> OPTIM["Adam Optimizer + Cosine Annealing\nOptional L-BFGS Polish"]
-    end
-
-    subgraph Deploy["3. Deployment & Verification"]
-        OPTIM --> CLI["Inference CLI\n(models/pinn_production_best.pt)"]
-        OPTIM --> WEB["Interactive Apps\n(models/hardpinn.pt)"]
-        CLI -->|Latency benchmark export| JIT["TorchScript\n(models/pinn_production_traced.pt)"]
-        JIT --> BENCH["Verification tests"]
-    end
-```
-
----
-
-## 📐 Governing Physics & PDE Formulation
-
-The surrogate model is conditioned on the fundamental differential equations governing adiabatic high-strain-rate shear localization and projectile deceleration:
-
-### 1. Projectile Deceleration (Momentum Conservation)
-$$\rho_{\text{proj}} (1 - D) \frac{dV}{dt} = - \nabla p + \nabla \cdot \boldsymbol{\tau} \implies m_{\text{bullet}} V \frac{dV}{dx} + F_{\text{shear}}(x) = 0$$
-
-Where the shear resistance force $F_{\text{shear}}$ acts across the localized shear plugging band:
-$$F_{\text{shear}} = \pi D_{\text{proj}} \cdot \frac{w_{\text{zone}}}{2} \cdot \frac{\sigma_{\text{flow}}}{\sqrt{3}}$$
-
-### 2. Johnson-Cook Viscoplastic Constitutive Law
-The dynamic flow stress $\sigma_{\text{flow}}$ accounts for isotropic strain hardening, logarithmic strain-rate sensitivity, and thermal softening:
-$$\sigma_{\text{JC}} = \left[ A + B \epsilon^n \right] \left[ 1 + C \ln \left( \frac{\dot{\epsilon}}{\dot{\epsilon}_0} \right) \right] \left[ 1 - \left( \frac{T - T_{\text{room}}}{T_{\text{melt}} - T_{\text{room}}} \right)^m \right]$$
-
-The effective stress considering accumulated shear damage $D \in [0, 1]$ is:
-$$\sigma_{\text{eff}} = \sigma_{\text{JC}} \cdot (1 - D)$$
-
-### 3. Adiabatic Temperature Rise (Taylor-Quinney Heating)
-Plastic deformation under high strain rates converts mechanical energy directly into thermal energy with negligible heat conduction across the sub-millisecond impact window:
-$$\frac{dT}{dx} = \frac{\beta \cdot \sigma_{\text{flow}}}{\rho_{\text{target}} C_p} \frac{d\epsilon}{dx}, \quad \text{with } \beta = 0.90$$
-
-### 4. Hard Boundary Condition Ansatz
-Rather than penalizing boundary condition errors with soft loss weights, the **`BallisticHardPINN`** enforces the physics directly within the forward computational graph:
-
-```python
-# Exact velocity deceleration: V(0) = V0, V(x) monotonically decreases
-V_pred = torch.clamp(v0_target_norm - x_norm * torch.abs(raw_pred[:, 0:1]), min=0.0)
-
-# Non-negative yield strength via smooth softplus
-sigma_pred = nn.functional.softplus(raw_pred[:, 1:2])
-
-# Exact ambient temperature: T(0) = T_plate, heats up during penetration
-T_pred = torch.clamp(T_plate_target_norm + x_norm * torch.abs(raw_pred[:, 2:3]), min=0.0, max=1.0)
-
-# Exact zero initial strain: eps(0) = 0
-strain_pred = x_norm * torch.abs(raw_pred[:, 3:4])
-
-# Exact undamaged target face: D(0) = 0, bounded in [0, 1]
-damage_pred = torch.clamp(x_norm * torch.abs(raw_pred[:, 4:5]), min=0.0, max=1.0)
-```
-
----
-
-## 📊 Computational Performance & Benchmarks
-
-Refer to the [historical benchmark record](reports/latency_benchmark.json) and [interpretation notes](reports/latency_benchmark.md). Batch throughput and single-query latency are different metrics; the recorded peak field does not describe the maximum batch throughput. Figure 10 and the historical record disagree; the figure is unverified. No current acceptance or deployment claim is made.
-
----
-
-## 🚀 Quick Start & Installation
+## ![World 1-2 · Quick start](assets/ui/level-1-2.svg)
 
 Run the commands below from the repository root with the environment active. Install the package before running scripts by file path. The wheel contains the `ballistic` library. Scripts, models and sample commands use the checkout. Relative inputs and outputs resolve from the working directory. Quote paths containing spaces.
 
@@ -244,9 +182,11 @@ streamlit run app/streamlit_app.py
 
 **Tested environment** on Windows CPU with Python 3.12.10, NumPy 2.5.5, SciPy 1.18.1, pandas 3.1.2, PyArrow 26.0.1, Numba 0.68.1, PyTorch 2.15.0, Matplotlib 3.11.2, pytest 9.2.0 and pytest-cov 7.1.0. These are observed versions. Installation uses the dependency ranges in `pyproject.toml`. Run `python -m pip check` to check consistency.
 
----
+<img src="assets/ui/divider.svg" width="100%" alt="Brick and ground divider">
 
-## 💻 Usage Guide & CLI Reference
+<a id="usage"></a>
+
+## ![World 1-3 · Usage](assets/ui/level-1-3.svg)
 
 ### 1. Rapid Numerical Simulation (Python API)
 Simulate an individual penetration event using the Numba ODE physics kernel with Python:
@@ -267,7 +207,7 @@ print(f"Residual Velocity: {result['V_ms'][-1]:.2f} m/s")
 print(f"Peak Plate Temperature: {max(result['T_K']):.1f} K")
 ```
 
----
+<img src="assets/ui/divider.svg" width="100%" alt="Brick and ground divider">
 
 ### 2. High-Performance PINN Inference CLI
 The unified inference script loads the trained neural surrogate to predict transient variables at any arbitrary coordinate through the plate:
@@ -296,7 +236,7 @@ The command prints the checkpoint path and predicted velocity, stress, temperatu
 | `--checkpoint` | `str` | `models/pinn_production_best.pt` | Path to PyTorch model weights |
 | `--meta` | `str` | `models/pinn_production_meta.json` | Matching metadata |
 
----
+<img src="assets/ui/divider.svg" width="100%" alt="Brick and ground divider">
 
 ### 3. Full Training Pipeline
 
@@ -330,9 +270,9 @@ python scripts/viz/make_figures.py
 ```
 </details>
 
----
+<img src="assets/ui/divider.svg" width="100%" alt="Brick and ground divider">
 
-## 🌐 Interactive Web Demos
+### 🌐 Interactive Web Demos
 
 The repository includes two zero-configuration interactive applications for visual trajectory analysis, parameter tuning, and surrogate verification.
 
@@ -354,9 +294,44 @@ streamlit run app/streamlit_app.py
 python app/gradio_demo.py
 ```
 
----
+<img src="assets/ui/divider.svg" width="100%" alt="Brick and ground divider">
 
-## 📚 Materials Database
+<a id="architecture"></a>
+
+## ![World 2-1 · Architecture](assets/ui/level-2-1.svg)
+
+The project is structured into three cooperating layers: a high-rate continuum physics engine, a differentiable neural surrogate pipeline, and an interactive deployment suite.
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#FCBC3C","primaryTextColor":"#101018","primaryBorderColor":"#C84C0C","lineColor":"#5C94FC","secondaryColor":"#00A800","tertiaryColor":"#5C94FC","clusterBkg":"#5C94FC","clusterBorder":"#101018","titleColor":"#101018"}}}%%
+flowchart TD
+    subgraph DataGen["1. High-Rate Continuum Mechanics Engine"]
+        LHS["Latin Hypercube Sampler (5D)\n[h, V0, θ, Material, T0]"] --> ODE["Numba JIT ODE Integration\nFixed dx = 0.01 mm"]
+        MAT["Materials Database\n(Johnson-Cook & Cowper-Symonds)"] --> ODE
+        ODE --> SHARDS["Parquet Data Shards\n(Normalized Features & Targets)"]
+    end
+
+    subgraph Modeling["2. Physics-Informed Neural Network (Hard-PINN)"]
+        SHARDS --> LOADER["PyTorch BallisticPINNDataset\n(Batching & Dynamic Un-normalization)"]
+        LOADER --> RESMLP["ResMLP Backbone\n(LayerNorm + GELU + ResBlocks)"]
+        RESMLP --> ANSATZ["Exact Boundary Ansatz Layer\nAlgebraic Enforcement at x=0"]
+        ANSATZ --> PREDS["Predicted Transient Trajectory\n[V(x), σ(x), T(x), ε(x), D(x)]"]
+        PREDS --> AUTOGRAD["Autograd Differential Operators\n∂V/∂x, ∂T/∂x, ∂ε/∂x"]
+        AUTOGRAD --> LOSS["Composite Loss Function\nL_data + L_JC + L_mom + L_energy + L_strain"]
+        LOSS --> OPTIM["Adam Optimizer + Cosine Annealing\nOptional L-BFGS Polish"]
+    end
+
+    subgraph Deploy["3. Deployment & Verification"]
+        OPTIM --> CLI["Inference CLI\n(models/pinn_production_best.pt)"]
+        OPTIM --> WEB["Interactive Apps\n(models/hardpinn.pt)"]
+        CLI -->|Latency benchmark export| JIT["TorchScript\n(models/pinn_production_traced.pt)"]
+        JIT --> BENCH["Verification tests"]
+    end
+```
+
+<img src="assets/ui/divider.svg" width="100%" alt="Brick and ground divider">
+
+### 📚 Materials Database
 
 The engine provides configured constitutive and thermal parameters across 5 defense-grade materials, tracked with citation confidence in [`materials_config.json`](materials_config.json):
 
@@ -371,15 +346,68 @@ The engine provides configured constitutive and thermal parameters across 5 defe
 > [!NOTE]
 > Citation-confidence labels are historical metadata, not independently verified material properties. The repository includes bounds checks in `tests/test_materials.py`; passing such checks does not establish calibration or physical accuracy.
 
----
+<img src="assets/ui/divider.svg" width="100%" alt="Brick and ground divider">
 
-## 🖼️ Publication Figures & Gallery
+<a id="physics"></a>
+
+## ![World 2-2 · Physics](assets/ui/level-2-2.svg)
+
+The surrogate model is conditioned on the fundamental differential equations governing adiabatic high-strain-rate shear localization and projectile deceleration:
+
+### 1. Projectile Deceleration (Momentum Conservation)
+$$\rho_{\text{proj}} (1 - D) \frac{dV}{dt} = - \nabla p + \nabla \cdot \boldsymbol{\tau} \implies m_{\text{bullet}} V \frac{dV}{dx} + F_{\text{shear}}(x) = 0$$
+
+Where the shear resistance force $F_{\text{shear}}$ acts across the localized shear plugging band:
+$$F_{\text{shear}} = \pi D_{\text{proj}} \cdot \frac{w_{\text{zone}}}{2} \cdot \frac{\sigma_{\text{flow}}}{\sqrt{3}}$$
+
+### 2. Johnson-Cook Viscoplastic Constitutive Law
+The dynamic flow stress $\sigma_{\text{flow}}$ accounts for isotropic strain hardening, logarithmic strain-rate sensitivity, and thermal softening:
+$$\sigma_{\text{JC}} = \left[ A + B \epsilon^n \right] \left[ 1 + C \ln \left( \frac{\dot{\epsilon}}{\dot{\epsilon}_0} \right) \right] \left[ 1 - \left( \frac{T - T_{\text{room}}}{T_{\text{melt}} - T_{\text{room}}} \right)^m \right]$$
+
+The effective stress considering accumulated shear damage $D \in [0, 1]$ is:
+$$\sigma_{\text{eff}} = \sigma_{\text{JC}} \cdot (1 - D)$$
+
+### 3. Adiabatic Temperature Rise (Taylor-Quinney Heating)
+Plastic deformation under high strain rates converts mechanical energy directly into thermal energy with negligible heat conduction across the sub-millisecond impact window:
+$$\frac{dT}{dx} = \frac{\beta \cdot \sigma_{\text{flow}}}{\rho_{\text{target}} C_p} \frac{d\epsilon}{dx}, \quad \text{with } \beta = 0.90$$
+
+### 4. Hard Boundary Condition Ansatz
+Rather than penalizing boundary condition errors with soft loss weights, the **`BallisticHardPINN`** enforces the physics directly within the forward computational graph:
+
+```python
+# Exact velocity deceleration: V(0) = V0, V(x) monotonically decreases
+V_pred = torch.clamp(v0_target_norm - x_norm * torch.abs(raw_pred[:, 0:1]), min=0.0)
+
+# Non-negative yield strength via smooth softplus
+sigma_pred = nn.functional.softplus(raw_pred[:, 1:2])
+
+# Exact ambient temperature: T(0) = T_plate, heats up during penetration
+T_pred = torch.clamp(T_plate_target_norm + x_norm * torch.abs(raw_pred[:, 2:3]), min=0.0, max=1.0)
+
+# Exact zero initial strain: eps(0) = 0
+strain_pred = x_norm * torch.abs(raw_pred[:, 3:4])
+
+# Exact undamaged target face: D(0) = 0, bounded in [0, 1]
+damage_pred = torch.clamp(x_norm * torch.abs(raw_pred[:, 4:5]), min=0.0, max=1.0)
+```
+
+<img src="assets/ui/divider.svg" width="100%" alt="Brick and ground divider">
+
+### 📊 Computational Performance & Benchmarks
+
+Refer to the [historical benchmark record](reports/latency_benchmark.json) and [interpretation notes](reports/latency_benchmark.md). Batch throughput and single-query latency are different metrics; the recorded peak field does not describe the maximum batch throughput. Figure 10 and the historical record disagree; the figure is unverified. No current acceptance or deployment claim is made.
+
+<img src="assets/ui/divider.svg" width="100%" alt="Brick and ground divider">
+
+### 🖼️ Publication Figures & Gallery
 
 The checked-in figures are historical illustrations. The generator includes synthetic, hardcoded and fallback inputs; the original generation provenance of individual images is unverified. See [figure evidence classifications](reports/FIGURES.md) for each figure. Do not interpret the gallery as observed prediction accuracy or experimental validation.
 
----
+<img src="assets/ui/divider.svg" width="100%" alt="Brick and ground divider">
 
-## 🧪 Verification & Testing
+<a id="testing"></a>
+
+## ![World 3-1 · Testing](assets/ui/level-3-1.svg)
 
 The session fixture creates 200 seed-42 trajectories in a temporary directory. Tests do not require a pre-existing `pinn_data/` directory or experimental CSVs.
 
@@ -407,9 +435,9 @@ ruff check .
 - **`tests/test_dataloader.py`**: Validates log-transform inversions, normalization boundaries, and batch tensor shaping.
 - **`tests/test_traced_model.py`**: Verifies TorchScript JIT parity against standard eager execution graphs.
 
----
+<img src="assets/ui/divider.svg" width="100%" alt="Brick and ground divider">
 
-## 📁 Repository Layout
+### 📁 Repository Layout
 
 ```text
 Ballistic-Simulation-Engine/
@@ -452,20 +480,36 @@ Ballistic-Simulation-Engine/
 └── README.md                  # Project landing page & technical documentation
 ```
 
----
+<img src="assets/ui/divider.svg" width="100%" alt="Brick and ground divider">
 
-## ⚠️ Known Assumptions & Limitations
+<a id="evidence-status"></a>
+
+## ![World 3-2 · Evidence status](assets/ui/level-3-2.svg)
 
 In the interest of scientific transparency, users should note the following modeling assumptions detailed in [`docs/known_limitations.md`](docs/known_limitations.md):
 
-1. **Uniaxial Kinematic Idealization**: The trajectory formulation models macroscopic axial projectile deceleration with localized 1D shear band plugging. Transverse wave dispersion and complex projectile shattering are not solved via 3D Hydrocode / ALE meshing.
-2. **Simplified Geometric Strain Rate**: The localized shear strain-rate estimate utilizes the kinematic approximation $\dot{\epsilon} = V / (w_{\text{zone}} \sqrt{3})$.
-3. **Calibration limitations**: The [known limitations](docs/known_limitations.md) describe a single-point calibration. Independent experimental validation and transfer remain unverified.
-4. **Applicability limits**: No independently verified operating envelope is established.
+Each full HP bar marks an open limitation. The bars do not measure accuracy or estimate remaining work.
 
----
+![Open](assets/ui/hp-1.svg) **1. Uniaxial Kinematic Idealization**
 
-## 🤝 Contributing
+![Open](assets/ui/hp-2.svg) **2. Simplified Geometric Strain Rate**
+
+![Open](assets/ui/hp-3.svg) **3. Calibration limitations**
+
+![Open](assets/ui/hp-4.svg) **4. Applicability limits**
+
+| Item | Current evidence and scope |
+| --- | --- |
+| 1. Uniaxial Kinematic Idealization | The trajectory formulation models macroscopic axial projectile deceleration with localized 1D shear band plugging. Transverse wave dispersion and complex projectile shattering are not solved via 3D Hydrocode / ALE meshing. |
+| 2. Simplified Geometric Strain Rate | The localized shear strain-rate estimate utilizes the kinematic approximation $\dot{\epsilon} = V / (w_{\text{zone}} \sqrt{3})$. |
+| 3. Calibration limitations | The [known limitations](docs/known_limitations.md) describe a single-point calibration. Independent experimental validation and transfer remain unverified. |
+| 4. Applicability limits | No independently verified operating envelope is established. |
+
+<img src="assets/ui/divider.svg" width="100%" alt="Brick and ground divider">
+
+<a id="contribute"></a>
+
+## ![World 4-1 · Contribute](assets/ui/level-4-1.svg)
 
 Contributions to the Ballistic Simulation Engine are welcome! Please follow these steps:
 
@@ -475,9 +519,9 @@ Contributions to the Ballistic Simulation Engine are welcome! Please follow thes
 4. Commit your changes following [Conventional Commits](https://www.conventionalcommits.org/) (`git commit -m 'docs: clarify audit evidence'`).
 5. Open a Pull Request with a clear description of changes and test evidence.
 
----
+<img src="assets/ui/divider.svg" width="100%" alt="Brick and ground divider">
 
-## 📜 Citation & License
+### 📜 Citation & License
 
 This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
 
@@ -493,9 +537,15 @@ If you find this simulation engine or PINN surrogate useful in your academic or 
 }
 ```
 
----
+<img src="assets/ui/divider.svg" width="100%" alt="Brick and ground divider">
 
-<div align="center">
-  <sub>Engineered by <b>Utkarsh Dwivedi</b> • Tested for Precision • Optimized for Scale</sub>
-</div>
+<details>
+<summary>Social preview</summary>
 
+![Olli jumping across a pit toward a flag beside the project title](assets/ui/social.svg)
+
+</details>
+
+[![GAME OVER · CONTINUE? ⭐ Star the repo](assets/ui/footer.svg)](https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine)
+
+<div align="center"><sub>Engineered by Utkarsh Dwivedi · <a href="#level-select">Back to level select</a></sub></div>

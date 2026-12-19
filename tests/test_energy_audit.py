@@ -35,12 +35,12 @@ def test_simulation_work_energy_theorem():
 
     for mat_name in materials:
         mat = MATERIALS[mat_name]
-        for t_mm, V0 in [(10.0, 800.0), (25.0, 1100.0), (40.0, 950.0)]:
+        for t_mm, v0 in [(10.0, 800.0), (25.0, 1100.0), (40.0, 950.0)]:
             t_m = t_mm * 1e-3
             n_steps = _compute_n_steps(t_m)
 
             res = _integrate_trajectory(
-                V0, t_m, D_BULLET_M, M_BULLET_KG,
+                v0, t_m, D_BULLET_M, M_BULLET_KG,
                 mat["A"], mat["B"], mat["n"], mat["C"], mat["m"],
                 mat["T_melt"], mat["rho"], mat["Cp"],
                 298.0, TAYLOR_QUINNEY_BETA,
@@ -55,23 +55,23 @@ def test_simulation_work_energy_theorem():
                 continue
 
             x = res[1][:n_active]
-            V = res[2][:n_active]
+            v = res[2][:n_active]
             sigma = res[3][:n_active]
 
             # F_shear = tau * perimeter * t_eff
-            tau_Pa = (sigma * 1e6) / SQRT3
+            tau_pa = (sigma * 1e6) / SQRT3
             d_eff = D_BULLET_M + 2.0 * x * tan_alpha
-            F_shear = tau_Pa * (math.pi * d_eff) * t_m
+            f_shear = tau_pa * (math.pi * d_eff) * t_m
 
             # Trapezoidal integration
             dx = np.diff(x)
-            F_mid = 0.5 * (F_shear[:-1] + F_shear[1:])
-            work_plastic = np.sum(F_mid * dx)
+            f_mid = 0.5 * (f_shear[:-1] + f_shear[1:])
+            work_plastic = np.sum(f_mid * dx)
 
-            E_k0 = 0.5 * M_BULLET_KG * (V0 ** 2)
-            delta_Ek = 0.5 * M_BULLET_KG * (V0 ** 2 - V[-1] ** 2)
+            e_k0 = 0.5 * M_BULLET_KG * (v0 ** 2)
+            delta_ek = 0.5 * M_BULLET_KG * (v0 ** 2 - v[-1] ** 2)
 
-            rel_err = abs(delta_Ek - work_plastic) / E_k0
+            rel_err = abs(delta_ek - work_plastic) / e_k0
             rel_errors.append(rel_err)
 
     assert len(rel_errors) > 0
@@ -94,9 +94,9 @@ def test_hard_pinn_boundary_invariants():
     model.eval()
 
     torch.manual_seed(123)
-    N = 1000
-    x = torch.rand(N, 6)
-    x[:, 3] = torch.randint(0, 5, (N,)).float()
+    sample_count = 1000
+    x = torch.rand(sample_count, 6)
+    x[:, 3] = torch.randint(0, 5, (sample_count,)).float()
     x[:, 5] = 0.0  # Exactly at impact surface
 
     with torch.no_grad():
@@ -106,11 +106,11 @@ def test_hard_pinn_boundary_invariants():
     log10_v0 = x[:, 1:2] * 1.778 + 1.699
     expected_v0_norm = torch.pow(10.0, log10_v0) / 3000.0
 
-    T_plate_phys = x[:, 4:5] * 300.0 + 200.0
-    expected_T_norm = (T_plate_phys - 200.0) / 2300.0
+    t_plate_phys = x[:, 4:5] * 300.0 + 200.0
+    expected_t_norm = (t_plate_phys - 200.0) / 2300.0
 
     assert torch.max(torch.abs(out[:, 0:1] - expected_v0_norm)).item() < 1e-6
-    assert torch.max(torch.abs(out[:, 2:3] - expected_T_norm)).item() < 1e-6
+    assert torch.max(torch.abs(out[:, 2:3] - expected_t_norm)).item() < 1e-6
     assert torch.max(torch.abs(out[:, 3:4])).item() < 1e-6
     assert torch.max(torch.abs(out[:, 4:5])).item() < 1e-6
 
@@ -129,22 +129,22 @@ def test_hard_pinn_physical_bounds_preservation():
     model.eval()
 
     torch.manual_seed(999)
-    N = 500
-    x = torch.rand(N, 6)
-    x[:, 3] = torch.randint(0, 5, (N,)).float()
-    x[:, 5] = torch.rand(N)  # Random penetration coordinates in [0, 1]
+    sample_count = 500
+    x = torch.rand(sample_count, 6)
+    x[:, 3] = torch.randint(0, 5, (sample_count,)).float()
+    x[:, 5] = torch.rand(sample_count)  # Random penetration coordinates in [0, 1]
 
     with torch.no_grad():
         out = model(x)
 
-    V = out[:, 0]
+    v = out[:, 0]
     sigma = out[:, 1]
-    T = out[:, 2]
+    t = out[:, 2]
     strain = out[:, 3]
     damage = out[:, 4]
 
     # V >= 0
-    assert torch.all(V >= 0.0), f"Found negative velocity: min={V.min().item()}"
+    assert torch.all(v >= 0.0), f"Found negative velocity: min={v.min().item()}"
     # sigma >= 0
     assert torch.all(sigma >= 0.0), f"Found negative flow stress: min={sigma.min().item()}"
     # strain >= 0
@@ -152,9 +152,9 @@ def test_hard_pinn_physical_bounds_preservation():
     # damage in [0, 1]
     assert torch.all((damage >= 0.0) & (damage <= 1.0)), f"Damage out of [0, 1]: min={damage.min().item()}, max={damage.max().item()}"
     # T >= T_plate
-    T_plate_phys = x[:, 4] * 300.0 + 200.0
-    T_plate_target_norm = (T_plate_phys - 200.0) / 2300.0
-    assert torch.all(T >= (T_plate_target_norm - 1e-6)), "Found temperature lower than initial ambient plate temperature"
+    t_plate_phys = x[:, 4] * 300.0 + 200.0
+    t_plate_target_norm = (t_plate_phys - 200.0) / 2300.0
+    assert torch.all(t >= (t_plate_target_norm - 1e-6)), "Found temperature lower than initial ambient plate temperature"
 
 
 def test_ansatz_velocity_deceleration_constraint():
@@ -165,18 +165,18 @@ def test_ansatz_velocity_deceleration_constraint():
     model.eval()
 
     torch.manual_seed(777)
-    N = 200
-    x = torch.rand(N, 6)
-    x[:, 3] = torch.randint(0, 5, (N,)).float()
-    x[:, 5] = torch.rand(N)  # Arbitrary x > 0
+    sample_count = 200
+    x = torch.rand(sample_count, 6)
+    x[:, 3] = torch.randint(0, 5, (sample_count,)).float()
+    x[:, 5] = torch.rand(sample_count)  # Arbitrary x > 0
 
     with torch.no_grad():
         out = model(x)
 
     log10_v0 = x[:, 1] * 1.778 + 1.699
     expected_v0_norm = torch.pow(10.0, log10_v0) / 3000.0
-    V_pred = out[:, 0]
+    v_pred = out[:, 0]
 
     # V(x) <= V_0 to within machine precision
-    diff = V_pred - expected_v0_norm
+    diff = v_pred - expected_v0_norm
     assert torch.max(diff).item() <= 1e-6, f"Velocity accelerated above impact velocity: max excess={torch.max(diff).item()}"

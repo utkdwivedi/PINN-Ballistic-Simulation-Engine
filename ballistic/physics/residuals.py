@@ -93,10 +93,10 @@ def jc_constitutive_residual_np(
     # Term 3: thermal softening
     denom = T_melt - T_room
     if denom > 0:
-        T_star = np.clip((T - T_room) / denom, 0.0, 1.0)
+        t_star = np.clip((T - T_room) / denom, 0.0, 1.0)
     else:
-        T_star = np.zeros_like(T)
-    term3 = 1.0 - np.power(T_star, m)
+        t_star = np.zeros_like(T)
+    term3 = 1.0 - np.power(t_star, m)
 
     sigma_jc = term1 * term2 * term3
     # sigma_pred is effective stress; sigma_jc is raw JC.
@@ -140,13 +140,13 @@ def jc_constitutive_residual_torch(
     denom = T_melt - T_room
     if isinstance(denom, torch.Tensor):
         safe_denom = torch.clamp(denom, min=1e-6)
-        T_star = torch.where(denom > 0, torch.clamp((T - T_room) / safe_denom, 0.0, 1.0), torch.zeros_like(T))
+        t_star = torch.where(denom > 0, torch.clamp((T - T_room) / safe_denom, 0.0, 1.0), torch.zeros_like(T))
     else:
         if denom > 0:
-            T_star = torch.clamp((T - T_room) / denom, 0.0, 1.0)
+            t_star = torch.clamp((T - T_room) / denom, 0.0, 1.0)
         else:
-            T_star = torch.zeros_like(T)
-    term3 = 1.0 - torch.pow(T_star + 1e-12, m)
+            t_star = torch.zeros_like(T)
+    term3 = 1.0 - torch.pow(t_star + 1e-12, m)
 
     sigma_jc = term1 * term2 * term3
     # sigma_pred is effective stress; sigma_jc is raw JC.
@@ -191,9 +191,9 @@ def momentum_residual_np(
     tan_alpha = math.tan(math.radians(shear_angle_deg))
     d_eff = d_bullet_m + 2.0 * x * tan_alpha
     perimeter = math.pi * d_eff         # m
-    F = tau * perimeter * t_plate_m     # N
+    f = tau * perimeter * t_plate_m     # N
 
-    return m_bullet_kg * V * dV_dx + F
+    return m_bullet_kg * V * dV_dx + f
 
 
 def momentum_residual_torch(
@@ -233,9 +233,9 @@ def momentum_residual_torch(
     tan_alpha = math.tan(math.radians(shear_angle_deg))
     d_eff = d_bullet_m + 2.0 * x * tan_alpha
     perimeter = math.pi * d_eff
-    F = tau * perimeter * t_plate_m
+    f = tau * perimeter * t_plate_m
 
-    return m_bullet_kg * V * dV_dx + F
+    return m_bullet_kg * V * dV_dx + f
 
 
 # ===================================================================
@@ -380,20 +380,20 @@ def pinn_physics_loss_np(
 
     r_energy = energy_residual_np(dT_dx, sigma_pred, damage_pred, d_eps_dx, rho, Cp)
 
-    L_const = float(np.mean(r_const**2))
-    L_mom = float(np.mean(r_mom**2))
-    L_strain = float(np.mean(r_strain**2))
-    L_energy = float(np.mean(r_energy**2))
+    l_const = float(np.mean(r_const**2))
+    l_mom = float(np.mean(r_mom**2))
+    l_strain = float(np.mean(r_strain**2))
+    l_energy = float(np.mean(r_energy**2))
 
-    L_total = (w_constitutive * L_const + w_momentum * L_mom
-               + w_strain * L_strain + w_energy * L_energy)
+    l_total = (w_constitutive * l_const + w_momentum * l_mom
+               + w_strain * l_strain + w_energy * l_energy)
 
     return {
-        "L_constitutive": L_const,
-        "L_momentum": L_mom,
-        "L_strain": L_strain,
-        "L_energy": L_energy,
-        "L_physics_total": L_total,
+        "L_constitutive": l_const,
+        "L_momentum": l_mom,
+        "L_strain": l_strain,
+        "L_energy": l_energy,
+        "L_physics_total": l_total,
         "weights": {
             "w_constitutive": w_constitutive,
             "w_momentum": w_momentum,
@@ -432,12 +432,12 @@ if __name__ == "__main__":
     dx = np.diff(x)
     dx = np.where(dx == 0, 1e-12, dx)  # avoid division by zero
 
-    dV_dx = np.diff(V) / dx
-    dT_dx = np.diff(T) / dx
+    dv_dx = np.diff(V) / dx
+    dt_dx = np.diff(T) / dx
     d_eps_dx = np.diff(eps) / dx
 
     # Trim to interior points (finite diff loses 1 point)
-    N = len(dV_dx)
+    N = len(dv_dx)
     sigma_i = sigma[:N]
     V_i = V[:N]
     T_i = T[:N]
@@ -464,7 +464,7 @@ if __name__ == "__main__":
 
     x_i = x[:N]
     r_mom = momentum_residual_np(
-        x_i, V_i, dV_dx, sigma_i, damage_i,
+        x_i, V_i, dv_dx, sigma_i, damage_i,
         d_bullet, t_plate, m_bullet, shear_angle)
     print("\n  Momentum ODE Residual:")
     print(f"    Mean |r|:  {np.mean(np.abs(r_mom)):.2f} N")
@@ -479,7 +479,7 @@ if __name__ == "__main__":
 
     # --- Residual 4: Energy (adiabatic heating) ---
     r_energy = energy_residual_np(
-        dT_dx, sigma_i, damage_i, d_eps_dx, mat["rho"], mat["Cp"])
+        dt_dx, sigma_i, damage_i, d_eps_dx, mat["rho"], mat["Cp"])
     print("\n  Energy (Adiabatic Heating) Residual:")
     print(f"    Mean |r|:  {np.mean(np.abs(r_energy)):.2f} K/m")
     print(f"    Max  |r|:  {np.max(np.abs(r_energy)):.2f} K/m")
@@ -487,7 +487,7 @@ if __name__ == "__main__":
     # --- Combined loss ---
     loss = pinn_physics_loss_np(
         sigma_i, V_i, T_i, eps_i, damage_i,
-        dV_dx, dT_dx, d_eps_dx, x_i, edot_i,
+        dv_dx, dt_dx, d_eps_dx, x_i, edot_i,
         mat["A"], mat["B"], mat["n"], mat["C"], mat["m"],
         mat["T_melt"], mat["rho"], mat["Cp"],
         d_bullet, t_plate, m_bullet)

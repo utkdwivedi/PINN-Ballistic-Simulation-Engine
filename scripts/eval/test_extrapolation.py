@@ -67,12 +67,12 @@ def evaluate_trajectory_on_model(model, V0, h_mm, theta, mat_name, T_plate, mat_
         return None
 
     x_mm_arr = np.array(hist["x_mm"], dtype=np.float32)
-    V_sim = np.array(hist["V_ms"], dtype=np.float32)
+    v_sim = np.array(hist["V_ms"], dtype=np.float32)
     sigma_sim = np.array(hist["sigma_MPa"], dtype=np.float32)
-    T_sim = np.array(hist["T_K"], dtype=np.float32)
+    t_sim = np.array(hist["T_K"], dtype=np.float32)
     damage_sim = np.array(hist["damage"], dtype=np.float32)
 
-    N = len(x_mm_arr)
+    sample_count = len(x_mm_arr)
 
     # Normalize inputs
     log10_v0 = math.log10(max(V0, 1.0))
@@ -82,7 +82,7 @@ def evaluate_trajectory_on_model(model, V0, h_mm, theta, mat_name, T_plate, mat_
     tp_norm = (T_plate - 200.0) / 300.0
     x_norm_arr = x_mm_arr / 100.0
 
-    batch = np.zeros((N, 6), dtype=np.float32)
+    batch = np.zeros((sample_count, 6), dtype=np.float32)
     batch[:, 0] = th_norm
     batch[:, 1] = v0_norm
     batch[:, 2] = ob_norm
@@ -98,24 +98,24 @@ def evaluate_trajectory_on_model(model, V0, h_mm, theta, mat_name, T_plate, mat_
     preds_norm = model(batch_x_grad)
 
     # Denormalize predictions
-    V_pred = (preds_norm[:, 0] * 3000.0).detach().cpu().numpy()
+    v_pred = (preds_norm[:, 0] * 3000.0).detach().cpu().numpy()
     sigma_pred = (preds_norm[:, 1] * 3000.0).detach().cpu().numpy()
-    T_pred = (preds_norm[:, 2] * 2300.0 + 200.0).detach().cpu().numpy()
+    t_pred = (preds_norm[:, 2] * 2300.0 + 200.0).detach().cpu().numpy()
     damage_pred = (preds_norm[:, 4]).detach().cpu().numpy()
 
     # Residuals
     loss_phys, _ = compute_physics_loss(preds_norm, x_mm_grad, batch_x, mat_tensors, device)
 
     # Monotonicity check: verify no macroscopic physical re-acceleration (> 0.05 m/s)
-    dV = np.diff(V_pred)
-    accel_violations = int(np.sum(dV > 0.05))
+    dv = np.diff(v_pred)
+    accel_violations = int(np.sum(dv > 0.05))
 
     # Normalized error vs simulation
-    err_V = np.mean(((V_pred - V_sim) / 3000.0) ** 2)
+    err_v = np.mean(((v_pred - v_sim) / 3000.0) ** 2)
     err_sigma = np.mean(((sigma_pred - sigma_sim) / 3000.0) ** 2)
-    err_T = np.mean(((T_pred - T_sim) / 2300.0) ** 2)
+    err_t = np.mean(((t_pred - t_sim) / 2300.0) ** 2)
     err_damage = np.mean((damage_pred - damage_sim) ** 2)
-    mean_mse = (err_V + err_sigma + err_T + err_damage) / 4.0
+    mean_mse = (err_v + err_sigma + err_t + err_damage) / 4.0
 
     return {
         "mse": float(mean_mse),
@@ -173,11 +173,11 @@ def main():
         fcnn_phys, pinn_phys = [], []
         fcnn_accels, pinn_accels = [], []
 
-        for V0 in cfg["velocities"]:
+        for v0 in cfg["velocities"]:
             for h in cfg["thicknesses"]:
                 for mat in materials[:3]:  # Test 3 distinct materials
-                    res_fcnn = evaluate_trajectory_on_model(fcnn_model, V0, h, 15.0, mat, 298.0, mat_tensors, device)
-                    res_pinn = evaluate_trajectory_on_model(pinn_model, V0, h, 15.0, mat, 298.0, mat_tensors, device)
+                    res_fcnn = evaluate_trajectory_on_model(fcnn_model, v0, h, 15.0, mat, 298.0, mat_tensors, device)
+                    res_pinn = evaluate_trajectory_on_model(pinn_model, v0, h, 15.0, mat, 298.0, mat_tensors, device)
 
                     if res_fcnn and res_pinn:
                         fcnn_mses.append(res_fcnn["mse"])

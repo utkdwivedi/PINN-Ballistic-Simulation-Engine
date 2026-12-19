@@ -72,10 +72,10 @@ _RATE_MODEL_MAP = {"jc": _RATE_JC, "cs": _RATE_CS, "blended": _RATE_BLENDED}
 
 @njit(nogil=True, cache=True)
 def _flow_stress(
-    eps: float, eps_dot: float, T: float,
-    A: float, B: float, n: float, C: float, m_jc: float,
-    T_melt: float, eps_dot_ref: float, T_room: float,
-    cs_D: float, cs_q: float, rate_model: int,
+    eps: float, eps_dot: float, t: float,
+    jc_a: float, jc_b: float, n: float, jc_c: float, m_jc: float,
+    t_melt: float, eps_dot_ref: float, t_room: float,
+    cs_d: float, cs_q: float, rate_model: int,
     clamp_low_rate: bool = True
 ) -> float:
     """
@@ -84,13 +84,13 @@ def _flow_stress(
     CS DIF from _cs_dif_scalar (part2).
     """
     sigma_jc, term1, term2_jc, term3 = _jc_sigma_scalar(
-        eps, eps_dot, T, A, B, n, C, m_jc,
-        T_melt, eps_dot_ref, T_room, clamp_low_rate)
+        eps, eps_dot, t, jc_a, jc_b, n, jc_c, m_jc,
+        t_melt, eps_dot_ref, t_room, clamp_low_rate)
 
     if rate_model == 0:
         return sigma_jc
     elif rate_model == 1:
-        cs_dif = _cs_dif_scalar(eps_dot, cs_D, cs_q)
+        cs_dif = _cs_dif_scalar(eps_dot, cs_d, cs_q)
         return term1 * cs_dif * term3
     else:
         # WARNING:
@@ -99,7 +99,7 @@ def _flow_stress(
         # It has no known basis in standard constitutive literature
         # (LS-DYNA, Abaqus, AUTODYN, original JC or CS formulations).
         # Intended only for numerical comparison and sensitivity studies.
-        cs_dif = _cs_dif_scalar(eps_dot, cs_D, cs_q)
+        cs_dif = _cs_dif_scalar(eps_dot, cs_d, cs_q)
         return term1 * 0.5 * (term2_jc + cs_dif) * term3
 
 
@@ -109,12 +109,12 @@ def _flow_stress(
 
 @njit(nogil=True, cache=True)
 def _integrate_core(
-    V0: float, t_plate: float, d_bullet: float, m_bullet: float,
-    A: float, B: float, n: float, C: float, m_jc: float,
-    T_melt: float, rho: float, Cp: float,
-    T0: float, beta: float, w_ratio: float,
-    eps_dot_ref: float, T_room: float, n_steps: int,
-    cs_D: float, cs_q: float, rate_model: int, failure_strain: float,
+    v0: float, t_plate: float, d_bullet: float, m_bullet: float,
+    jc_a: float, jc_b: float, n: float, jc_c: float, m_jc: float,
+    t_melt: float, rho: float, cp: float,
+    t0: float, beta: float, w_ratio: float,
+    eps_dot_ref: float, t_room: float, n_steps: int,
+    cs_d: float, cs_q: float, rate_model: int, failure_strain: float,
     shear_angle: float,
     clamp_low_rate: bool = True
 ) -> tuple:
@@ -122,97 +122,97 @@ def _integrate_core(
     Time-stepped penetration (Numba-compiled).
     n_steps is computed adaptively from plate thickness / SPATIAL_RESOLUTION.
     """
-    SQRT3 = math.sqrt(3.0)
+    sqrt3 = math.sqrt(3.0)
     w = w_ratio * d_bullet
     tan_alpha = math.tan(math.radians(shear_angle))
     dx = t_plate / n_steps
 
-    V = V0
-    T = T0
+    v = v0
+    t = t0
     epsilon = 1e-4
     x = 0.0
-    peak_T = T0
+    peak_t = t0
     peak_strain = 0.0
-    E_absorbed = 0.0
+    e_absorbed = 0.0
     sigma_sum = 0.0
     n_active = 0
     last_eps_dot = 0.0
-    D = 0.0
+    d = 0.0
     peak_damage = 0.0
 
     for _ in range(n_steps):
-        if V <= 0.0:
+        if v <= 0.0:
             break
 
-        eps_dot = V / (w * SQRT3)
+        eps_dot = v / (w * sqrt3)
         eps_dot = max(eps_dot, 1.0)
         last_eps_dot = eps_dot
 
         sigma = _flow_stress(
-            epsilon, eps_dot, T, A, B, n, C, m_jc,
-            T_melt, eps_dot_ref, T_room,
-            cs_D, cs_q, rate_model, clamp_low_rate)
+            epsilon, eps_dot, t, jc_a, jc_b, n, jc_c, m_jc,
+            t_melt, eps_dot_ref, t_room,
+            cs_d, cs_q, rate_model, clamp_low_rate)
 
-        d_eps = dx / (w * SQRT3)
-        dD = d_eps / failure_strain
-        D_mid = min(D + 0.5 * dD, 1.0)
-        sigma_eff = sigma * (1.0 - D_mid)
+        d_eps = dx / (w * sqrt3)
+        dd = d_eps / failure_strain
+        d_mid = min(d + 0.5 * dd, 1.0)
+        sigma_eff = sigma * (1.0 - d_mid)
         
-        tau_Pa = (sigma_eff * 1e6) / SQRT3
+        tau_pa = (sigma_eff * 1e6) / sqrt3
         d_eff = d_bullet + 2.0 * x * tan_alpha
         perimeter_eff = math.pi * d_eff
-        F = tau_Pa * perimeter_eff * t_plate
+        f = tau_pa * perimeter_eff * t_plate
 
-        dE = F * dx
-        E_absorbed += dE
+        de = f * dx
+        e_absorbed += de
 
-        V_sq_new = V * V - 2.0 * F * dx / m_bullet
-        if V_sq_new <= 0.0:
-            remaining = 0.5 * m_bullet * V * V
-            x_partial = remaining / F if F > 0.0 else 0.0
+        v_sq_new = v * v - 2.0 * f * dx / m_bullet
+        if v_sq_new <= 0.0:
+            remaining = 0.5 * m_bullet * v * v
+            x_partial = remaining / f if f > 0.0 else 0.0
             x += x_partial
-            E_absorbed -= dE
-            E_absorbed += remaining
-            V = 0.0
+            e_absorbed -= de
+            e_absorbed += remaining
+            v = 0.0
             
-            d_eps_partial = x_partial / (w * SQRT3)
+            d_eps_partial = x_partial / (w * sqrt3)
             epsilon += d_eps_partial
-            D = min(D + d_eps_partial / failure_strain, 1.0)
-            peak_damage = max(peak_damage, D)
-            T += beta * sigma_eff * 1e6 * d_eps_partial / (rho * Cp)
-            peak_T = max(peak_T, T)
+            d = min(d + d_eps_partial / failure_strain, 1.0)
+            peak_damage = max(peak_damage, d)
+            t += beta * sigma_eff * 1e6 * d_eps_partial / (rho * cp)
+            peak_t = max(peak_t, t)
             peak_strain = max(peak_strain, epsilon)
             n_active += 1
             break
 
-        V = math.sqrt(V_sq_new)
+        v = math.sqrt(v_sq_new)
         x += dx
 
-        d_eps = dx / (w * SQRT3)
+        d_eps = dx / (w * sqrt3)
         epsilon += d_eps
-        D = min(D + dD, 1.0)
-        peak_damage = max(peak_damage, D)
+        d = min(d + dd, 1.0)
+        peak_damage = max(peak_damage, d)
 
         # Once fully failed (D >= 1.0), strain stops accumulating.
         # This caps peak strain at failure_strain and prevents
         # unphysical strain growth in fully-damaged material.
-        if D >= 1.0:
+        if d >= 1.0:
             epsilon = failure_strain
 
-        dT = beta * sigma_eff * 1e6 * d_eps / (rho * Cp)
-        T += dT
+        dt = beta * sigma_eff * 1e6 * d_eps / (rho * cp)
+        t += dt
 
-        peak_T = max(peak_T, T)
+        peak_t = max(peak_t, t)
         peak_strain = max(peak_strain, epsilon)
         sigma_sum += sigma
         n_active += 1
 
     penetrated = x >= (t_plate - 1e-10)
     sigma_avg = sigma_sum / max(n_active, 1)
-    V_exit = V if penetrated else 0.0
+    v_exit = v if penetrated else 0.0
 
-    return (penetrated, V_exit, min(x, t_plate),
-            peak_T, peak_strain, peak_damage, E_absorbed, sigma_avg, last_eps_dot)
+    return (penetrated, v_exit, min(x, t_plate),
+            peak_t, peak_strain, peak_damage, e_absorbed, sigma_avg, last_eps_dot)
 
 
 # ===================================================================
@@ -221,12 +221,12 @@ def _integrate_core(
 
 @njit(nogil=True, cache=True)
 def _integrate_trajectory(
-    V0: float, t_plate: float, d_bullet: float, m_bullet: float,
-    A: float, B: float, n: float, C: float, m_jc: float,
-    T_melt: float, rho: float, Cp: float,
-    T0: float, beta: float, w_ratio: float,
-    eps_dot_ref: float, T_room: float, n_steps: int,
-    cs_D: float, cs_q: float, rate_model: int, failure_strain: float,
+    v0: float, t_plate: float, d_bullet: float, m_bullet: float,
+    jc_a: float, jc_b: float, n: float, jc_c: float, m_jc: float,
+    t_melt: float, rho: float, cp: float,
+    t0: float, beta: float, w_ratio: float,
+    eps_dot_ref: float, t_room: float, n_steps: int,
+    cs_d: float, cs_q: float, rate_model: int, failure_strain: float,
     shear_angle: float,
     clamp_low_rate: bool = True
 ) -> tuple:
@@ -235,7 +235,7 @@ def _integrate_trajectory(
     Returns (n_active, x_arr, V_arr, sigma_arr, T_arr, eps_arr, edot_arr).
     PINN needs these to sample collocation points inside the domain.
     """
-    SQRT3 = math.sqrt(3.0)
+    sqrt3 = math.sqrt(3.0)
     w = w_ratio * d_bullet
     tan_alpha = math.tan(math.radians(shear_angle))
     dx = t_plate / n_steps
@@ -243,83 +243,83 @@ def _integrate_trajectory(
     # Pre-allocate trajectory arrays (+2 buffer ensures space if projectile arrests on final step)
     max_pts = n_steps + 2
     x_arr = np.empty(max_pts)
-    V_arr = np.empty(max_pts)
+    v_arr = np.empty(max_pts)
     sigma_arr = np.empty(max_pts)
-    T_arr = np.empty(max_pts)
+    t_arr = np.empty(max_pts)
     eps_arr = np.empty(max_pts)
     edot_arr = np.empty(max_pts)
-    D_arr = np.empty(max_pts)
+    d_arr = np.empty(max_pts)
 
-    V = V0
-    T = T0
+    v = v0
+    t = t0
     epsilon = 1e-4
     x = 0.0
     n_active = 0
-    D = 0.0
+    d = 0.0
 
     for step in range(n_steps):
-        if V <= 0.0:
+        if v <= 0.0:
             break
 
-        eps_dot = max(V / (w * SQRT3), 1.0)
-        sigma = _flow_stress(epsilon, eps_dot, T, A, B, n, C, m_jc,
-                             T_melt, eps_dot_ref, T_room, cs_D, cs_q, rate_model, clamp_low_rate)
+        eps_dot = max(v / (w * sqrt3), 1.0)
+        sigma = _flow_stress(epsilon, eps_dot, t, jc_a, jc_b, n, jc_c, m_jc,
+                             t_melt, eps_dot_ref, t_room, cs_d, cs_q, rate_model, clamp_low_rate)
         
-        d_eps = dx / (w * SQRT3)
-        dD = d_eps / failure_strain
-        D_mid = min(D + 0.5 * dD, 1.0)
-        sigma_eff = sigma * (1.0 - D_mid)
+        d_eps = dx / (w * sqrt3)
+        dd = d_eps / failure_strain
+        d_mid = min(d + 0.5 * dd, 1.0)
+        sigma_eff = sigma * (1.0 - d_mid)
 
         # Store state BEFORE update (collocation point)
         if n_active < max_pts:
             x_arr[n_active] = x
-            V_arr[n_active] = V
+            v_arr[n_active] = v
             sigma_arr[n_active] = sigma_eff
-            T_arr[n_active] = T
+            t_arr[n_active] = t
             eps_arr[n_active] = epsilon
             edot_arr[n_active] = eps_dot
-            D_arr[n_active] = D
+            d_arr[n_active] = d
             n_active += 1
 
-        tau_Pa = (sigma_eff * 1e6) / SQRT3
+        tau_pa = (sigma_eff * 1e6) / sqrt3
         d_eff = d_bullet + 2.0 * x * tan_alpha
         perimeter_eff = math.pi * d_eff
-        F = tau_Pa * perimeter_eff * t_plate
-        V_sq_new = V * V - 2.0 * F * dx / m_bullet
+        f = tau_pa * perimeter_eff * t_plate
+        v_sq_new = v * v - 2.0 * f * dx / m_bullet
 
-        if V_sq_new <= 0.0:
-            remaining = 0.5 * m_bullet * V * V
-            x_partial = remaining / F if F > 0.0 else 0.0
+        if v_sq_new <= 0.0:
+            remaining = 0.5 * m_bullet * v * v
+            x_partial = remaining / f if f > 0.0 else 0.0
             x += x_partial
-            V = 0.0
+            v = 0.0
             
-            d_eps_partial = x_partial / (w * SQRT3)
+            d_eps_partial = x_partial / (w * sqrt3)
             epsilon += d_eps_partial
-            D = min(D + d_eps_partial / failure_strain, 1.0)
-            if D >= 1.0:
+            d = min(d + d_eps_partial / failure_strain, 1.0)
+            if d >= 1.0:
                 epsilon = failure_strain
-            T += beta * sigma_eff * 1e6 * d_eps_partial / (rho * Cp)
+            t += beta * sigma_eff * 1e6 * d_eps_partial / (rho * cp)
 
             if n_active < max_pts:
                 x_arr[n_active] = x
-                V_arr[n_active] = V
+                v_arr[n_active] = v
                 sigma_arr[n_active] = sigma_eff
-                T_arr[n_active] = T
+                t_arr[n_active] = t
                 eps_arr[n_active] = epsilon
                 edot_arr[n_active] = eps_dot
-                D_arr[n_active] = D
+                d_arr[n_active] = d
                 n_active += 1
             break
 
-        V = math.sqrt(V_sq_new)
+        v = math.sqrt(v_sq_new)
         x += dx
         epsilon += d_eps
-        D = min(D + dD, 1.0)
-        if D >= 1.0:
+        d = min(d + dd, 1.0)
+        if d >= 1.0:
             epsilon = failure_strain
-        T += beta * sigma_eff * 1e6 * d_eps / (rho * Cp)
+        t += beta * sigma_eff * 1e6 * d_eps / (rho * cp)
 
-    return (n_active, x_arr, V_arr, sigma_arr, T_arr, eps_arr, edot_arr, D_arr)
+    return (n_active, x_arr, v_arr, sigma_arr, t_arr, eps_arr, edot_arr, d_arr)
 
 
 def simulate_trajectory(
@@ -347,7 +347,7 @@ def simulate_trajectory(
     t_eff = t_m / np.cos(np.radians(obliquity_angle_deg))
     n_steps = _compute_n_steps(t_eff)
 
-    cs_D = mat.get("cs_D", 1.0)
+    cs_d = mat.get("cs_D", 1.0)
     cs_q = mat.get("cs_q", 1.0)
     failure_strain = mat.get("failure_strain", 10.0)
     if rate_code != _RATE_JC and ("cs_D" not in mat or "cs_q" not in mat):
@@ -358,7 +358,7 @@ def simulate_trajectory(
         mat["A"], mat["B"], mat["n"], mat["C"], mat["m"],
         mat["T_melt"], mat["rho"], mat["Cp"],
         plate_temperature_K, TAYLOR_QUINNEY_BETA, SHEAR_ZONE_WIDTH_RATIO,
-        1.0, T_ROOM, n_steps, cs_D, cs_q, rate_code, failure_strain, PLUG_SHEAR_ANGLE_DEG, clamp_low_rate)
+        1.0, T_ROOM, n_steps, cs_d, cs_q, rate_code, failure_strain, PLUG_SHEAR_ANGLE_DEG, clamp_low_rate)
 
     na = int(res[0])
     return {
@@ -383,8 +383,8 @@ def _compute_n_steps(t_plate_m: float) -> int:
 
 
 def _integrate_penetration(
-    V0: float, t_plate_m: float, r_m: float,
-    m_kg: float, mat: dict, T0: float,
+    v0: float, t_plate_m: float, r_m: float,
+    m_kg: float, mat: dict, t0: float,
     w_ratio: float = SHEAR_ZONE_WIDTH_RATIO,
     rate_model: int = _RATE_JC,
     shear_angle: float = PLUG_SHEAR_ANGLE_DEG,
@@ -402,17 +402,17 @@ def _integrate_penetration(
             f"Falling back to JC-only rate hardening.",
             stacklevel=3)
         rate_model = _RATE_JC
-    cs_D = mat.get("cs_D", 1.0)   # safe defaults (only used if rate_model != JC)
+    cs_d = mat.get("cs_D", 1.0)   # safe defaults (only used if rate_model != JC)
     cs_q = mat.get("cs_q", 1.0)
     failure_strain = mat.get("failure_strain", 10.0)
 
     res = _integrate_core(
-        V0, t_plate_m, d, m_kg,
+        v0, t_plate_m, d, m_kg,
         mat["A"], mat["B"], mat["n"], mat["C"], mat["m"],
         mat["T_melt"], mat["rho"], mat["Cp"],
-        T0, TAYLOR_QUINNEY_BETA, w_ratio,
+        t0, TAYLOR_QUINNEY_BETA, w_ratio,
         1.0, T_ROOM, n_steps,
-        cs_D, cs_q, rate_model, failure_strain, shear_angle, clamp_low_rate)
+        cs_d, cs_q, rate_model, failure_strain, shear_angle, clamp_low_rate)
 
     return {
         "penetrated": bool(res[0]), "exit_velocity": float(res[1]),
@@ -425,7 +425,7 @@ def _integrate_penetration(
 
 def _find_ballistic_limit(
     t_plate_m: float, r_m: float, m_kg: float,
-    mat: dict, T0: float, rate_model: int = _RATE_JC,
+    mat: dict, t0: float, rate_model: int = _RATE_JC,
     w_ratio: float = SHEAR_ZONE_WIDTH_RATIO,
     shear_angle: float = PLUG_SHEAR_ANGLE_DEG,
 ) -> float:
@@ -435,28 +435,28 @@ def _find_ballistic_limit(
     Phase 2: Bisect within the bracket.
     """
     # Phase 1: find a velocity that penetrates (V_pen) and one that doesn't (V_stop)
-    V_stop = 0.0
-    V_pen = 0.0
+    v_stop = 0.0
+    v_pen = 0.0
 
-    V_test = 10.0
+    v_test = 10.0
     found_pen = False
     found_stop = True
 
-    while V_test < V_SEARCH_CEILING:
-        res = _integrate_penetration(V_test, t_plate_m, r_m, m_kg, mat, T0,
+    while v_test < V_SEARCH_CEILING:
+        res = _integrate_penetration(v_test, t_plate_m, r_m, m_kg, mat, t0,
                                      w_ratio=w_ratio, rate_model=rate_model, shear_angle=shear_angle)
         if res["penetrated"]:
-            V_pen = V_test
+            v_pen = v_test
             found_pen = True
             if found_stop:
                 break
         else:
-            V_stop = V_test
+            v_stop = v_test
             found_stop = True
             if found_pen:
                 break
 
-        V_test *= 2.0
+        v_test *= 2.0
 
     if not found_pen:
         # Plate stops everything up to V_SEARCH_CEILING
@@ -467,17 +467,17 @@ def _find_ballistic_limit(
 
     # Phase 2: bisection within [V_stop, V_pen]
     for _ in range(V_BL_MAX_ITER):
-        V_mid = 0.5 * (V_stop + V_pen)
-        res = _integrate_penetration(V_mid, t_plate_m, r_m, m_kg, mat, T0,
+        v_mid = 0.5 * (v_stop + v_pen)
+        res = _integrate_penetration(v_mid, t_plate_m, r_m, m_kg, mat, t0,
                                      w_ratio=w_ratio, rate_model=rate_model, shear_angle=shear_angle)
         if res["penetrated"]:
-            V_pen = V_mid
+            v_pen = v_mid
         else:
-            V_stop = V_mid
-        if abs(V_pen - V_stop) < V_BL_TOL:
+            v_stop = v_mid
+        if abs(v_pen - v_stop) < V_BL_TOL:
             break
 
-    return 0.5 * (V_stop + V_pen)
+    return 0.5 * (v_stop + v_pen)
 
 
 # ===================================================================
@@ -500,16 +500,16 @@ def _deformation_mm(penetrated: bool, r_m: float, pen_m: float,
         return (d + 2.0 * t_eff * math.tan(math.radians(angle_deg))) * 1000.0
 
 
-def _classify_failure(penetrated: bool, peak_T: float, T_melt: float,
+def _classify_failure(penetrated: bool, peak_t: float, t_melt: float,
                       peak_strain: float, yield_strain: float) -> str:
     # heuristic post-processing classifier - not a validated failure criterion
-    T_star = max((peak_T - T_ROOM) / (T_melt - T_ROOM), 0.0) if T_melt > T_ROOM else 0.0
+    t_star = max((peak_t - T_ROOM) / (t_melt - T_ROOM), 0.0) if t_melt > T_ROOM else 0.0
     if not penetrated:
         if peak_strain < 3.0 * yield_strain:
             return "elastic_rebound"
-        return "dishing" if T_star < 0.4 else "petalling"
+        return "dishing" if t_star < 0.4 else "petalling"
     else:
-        if T_star > 0.7:
+        if t_star > 0.7:
             return "plugging"
         if peak_strain > 5.0 * yield_strain:
             return "ductile_hole_enlargement"
@@ -597,53 +597,53 @@ def simulate_ballistic_impact(
     m_kg = bullet_mass_g * 1e-3
     r_m = (bullet_diameter_mm / 2.0) * 1e-3
     t_eff = t_m / np.cos(np.radians(obliquity_angle_deg))
-    V0 = bullet_velocity_ms
+    v0 = bullet_velocity_ms
 
-    res = _integrate_penetration(V0, t_eff, r_m, m_kg, mat,
+    res = _integrate_penetration(v0, t_eff, r_m, m_kg, mat,
                                  plate_temperature_K, w_ratio=w_ratio,
                                  rate_model=rate_code, shear_angle=shear_angle)
 
     penetrated = res["penetrated"]
-    V_exit = res["exit_velocity"]
+    v_exit = res["exit_velocity"]
     pen_m = res["penetration_depth_m"]
-    peak_T = res["peak_temperature_K"]
+    peak_t = res["peak_temperature_K"]
     peak_strain = res["peak_strain"]
     peak_damage = res["peak_damage"]
     sigma_avg = res["sigma_avg_MPa"]
 
     m_plug = _plug_mass(r_m, t_eff, mat["rho"], shear_angle)
-    V_r = V_exit * m_kg / (m_kg + m_plug) if (penetrated and V_exit > 0) else 0.0
+    v_r = v_exit * m_kg / (m_kg + m_plug) if (penetrated and v_exit > 0) else 0.0
 
-    V_BL = _find_ballistic_limit(t_eff, r_m, m_kg, mat, plate_temperature_K,
+    v_bl = _find_ballistic_limit(t_eff, r_m, m_kg, mat, plate_temperature_K,
                                  rate_model=rate_code, w_ratio=w_ratio, shear_angle=shear_angle)
 
     deform_mm = _deformation_mm(penetrated, r_m, pen_m, t_eff, shear_angle)
     yield_strain = mat["A"] / mat["E"]
-    failure = _classify_failure(penetrated, peak_T, mat["T_melt"],
+    failure = _classify_failure(penetrated, peak_t, mat["T_melt"],
                                 peak_strain, yield_strain)
 
     denom = mat["T_melt"] - T_ROOM
-    T_star = max((peak_T - T_ROOM) / denom, 0.0) if denom > 0 else 0.0
+    t_star = max((peak_t - T_ROOM) / denom, 0.0) if denom > 0 else 0.0
 
-    E_i = 0.5 * m_kg * V0**2
-    E_r = 0.5 * (m_kg + m_plug) * V_r**2 if penetrated else 0.0
-    E_a = E_i - E_r
+    e_i = 0.5 * m_kg * v0**2
+    e_r = 0.5 * (m_kg + m_plug) * v_r**2 if penetrated else 0.0
+    e_a = e_i - e_r
 
     return SimResult(
         penetrated=penetrated, failure_mode=failure,
         rate_hardening_model=rate_hardening_model,
-        residual_velocity_ms=round(V_r, 2),
-        ballistic_limit_ms=round(V_BL, 2),
+        residual_velocity_ms=round(v_r, 2),
+        ballistic_limit_ms=round(v_bl, 2),
         penetration_depth_mm=round(pen_m * 1000, 2),
         deformation_diameter_mm=round(deform_mm, 2),
-        energy_initial_J=round(E_i, 2),
-        energy_absorbed_J=round(E_a, 2),
-        energy_absorption_pct=round(abs(E_a / E_i * 100), 1) if E_i > 0 else 0.0,
+        energy_initial_J=round(e_i, 2),
+        energy_absorbed_J=round(e_a, 2),
+        energy_absorption_pct=round(abs(e_a / e_i * 100), 1) if e_i > 0 else 0.0,
         sigma_avg_MPa=round(sigma_avg, 1),
-        peak_temperature_K=round(peak_T, 1),
+        peak_temperature_K=round(peak_t, 1),
         peak_strain=round(peak_strain, 3),
         peak_damage=round(peak_damage, 3),
-        T_star_peak=round(T_star, 4),
+        T_star_peak=round(t_star, 4),
         n_steps_used=_compute_n_steps(t_eff),
     )
 
@@ -698,8 +698,8 @@ def generate_pinn_data(
 
     import pandas as pd
 
-    N = len(thicknesses_mm)
-    if not (N == len(velocities_ms) == len(material_names) == len(obliquities_deg) == len(plate_temperatures_K)):
+    sample_count = len(thicknesses_mm)
+    if not (sample_count == len(velocities_ms) == len(material_names) == len(obliquities_deg) == len(plate_temperatures_K)):
         raise ValueError("All input arrays must have the same length.")
 
     rate_code = _RATE_MODEL_MAP.get(rate_hardening_model)
@@ -710,7 +710,7 @@ def generate_pinn_data(
     m_kg = bullet_mass_g * 1e-3
     r_m = (bullet_diameter_mm / 2.0) * 1e-3
     d = 2.0 * r_m
-    _MATERIAL_ID = {name: i for i, name in enumerate(MATERIALS.keys())}
+    material_ids = {name: i for i, name in enumerate(MATERIALS.keys())}
 
     def _process_chunk(start: int, end: int, shard_id: int) -> int:
         """Run trajectories, sample collocation points, write parquet shard."""
@@ -721,26 +721,26 @@ def generate_pinn_data(
             mat = MATERIALS[mat_name]
             t_m = float(thicknesses_mm[i]) * 1e-3
             ob = float(obliquities_deg[i])
-            T_plate = float(plate_temperatures_K[i])
+            t_plate = float(plate_temperatures_K[i])
             t_eff = t_m / np.cos(np.radians(ob))
-            V0 = float(velocities_ms[i])
+            v0 = float(velocities_ms[i])
             n_steps = _compute_n_steps(t_eff)
 
             rc = rate_code
             if rc != _RATE_JC and ("cs_D" not in mat or "cs_q" not in mat):
                 rc = _RATE_JC
 
-            cs_D = mat.get("cs_D", 1.0)
+            cs_d = mat.get("cs_D", 1.0)
             cs_q = mat.get("cs_q", 1.0)
             failure_strain = mat.get("failure_strain", 10.0)
 
             res = _integrate_trajectory(
-                V0, t_eff, d, m_kg,
+                v0, t_eff, d, m_kg,
                 mat["A"], mat["B"], mat["n"], mat["C"], mat["m"],
                 mat["T_melt"], mat["rho"], mat["Cp"],
-                T_plate, TAYLOR_QUINNEY_BETA,
+                t_plate, TAYLOR_QUINNEY_BETA,
                 SHEAR_ZONE_WIDTH_RATIO,
-                1.0, T_ROOM, n_steps, cs_D, cs_q, rc, failure_strain, PLUG_SHEAR_ANGLE_DEG)
+                1.0, T_ROOM, n_steps, cs_d, cs_q, rc, failure_strain, PLUG_SHEAR_ANGLE_DEG)
 
             na = int(res[0])
             if na < 2:
@@ -763,10 +763,10 @@ def generate_pinn_data(
                 rows.append({
                     # Inputs (boundary conditions)
                     "thickness_mm": float(thicknesses_mm[i]),
-                    "velocity_ms": V0,
+                    "velocity_ms": v0,
                     "obliquity_deg": ob,
-                    "material_id": _MATERIAL_ID[mat_name],
-                    "plate_temperature_K": T_plate,
+                    "material_id": material_ids[mat_name],
+                    "plate_temperature_K": t_plate,
                     # Collocation coordinate
                     "x_mm": float(res[1][idx]) * 1000,
                     # Physics state at this point (PINN targets)
@@ -793,8 +793,8 @@ def generate_pinn_data(
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         futures = []
-        for shard_id, start in enumerate(range(0, N, chunk_size)):
-            end = min(start + chunk_size, N)
+        for shard_id, start in enumerate(range(0, sample_count, chunk_size)):
+            end = min(start + chunk_size, sample_count)
             futures.append(pool.submit(_process_chunk, start, end, shard_id))
         for f in concurrent.futures.as_completed(futures):
             total_rows += f.result()

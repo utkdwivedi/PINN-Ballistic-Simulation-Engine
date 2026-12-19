@@ -31,22 +31,22 @@ Numeric = float | NDArray[np.floating]
 # ===========================================================
 
 @njit(nogil=True, cache=True)
-def _cs_dif_scalar(eps_dot: float, D: float, q: float) -> float:
+def _cs_dif_scalar(eps_dot: float, d: float, q: float) -> float:
     """CS Dynamic Increase Factor (scalar). Guards eps_dot <= 0."""
     safe_dot = max(eps_dot, 0.0)
-    return 1.0 + (safe_dot / D) ** (1.0 / q)
+    return 1.0 + (safe_dot / d) ** (1.0 / q)
 
 # ===========================================================
 # NUMBA BATCH LOOP — replaces np.vectorize (C-speed)
 # ===========================================================
 
 @njit(nogil=True, cache=True)
-def _cs_dif_batch(edot: np.ndarray, D: float, q: float) -> np.ndarray:
+def _cs_dif_batch(edot: np.ndarray, d: float, q: float) -> np.ndarray:
     """Compiled loop over arrays. Each element calls the scalar kernel."""
-    N = edot.shape[0]
-    out = np.empty(N)
-    for i in range(N):
-        out[i] = _cs_dif_scalar(edot[i], D, q)
+    sample_count = edot.shape[0]
+    out = np.empty(sample_count)
+    for i in range(sample_count):
+        out[i] = _cs_dif_scalar(edot[i], d, q)
     return out
 
 

@@ -119,18 +119,18 @@ class BallisticHardPINN(nn.Module):
         v0_target_norm = v0_phys / self.v_max_target
 
         # Reconstruct normalized ambient plate temperature T_plate in target scale [200, 2500 K]
-        T_plate_phys = x[:, 4:5] * self.t_plate_span + self.t_plate_min
-        T_plate_target_norm = (T_plate_phys - self.t_target_min) / self.t_target_span
+        t_plate_phys = x[:, 4:5] * self.t_plate_span + self.t_plate_min
+        t_plate_target_norm = (t_plate_phys - self.t_target_min) / self.t_target_span
 
         # Exact boundary ansatz transformations with physical bounds clamping:
         # V(x) = clamp(V_0 - x * |f_V(x)|, min=0.0): velocity strictly starts at V_0 and decelerates
-        V_pred = torch.clamp(v0_target_norm - x_norm * torch.abs(raw_pred[:, 0:1]), min=0.0)
+        v_pred = torch.clamp(v0_target_norm - x_norm * torch.abs(raw_pred[:, 0:1]), min=0.0)
 
         # Flow stress: strictly non-negative yield response via smooth softplus (prevents dead ReLU)
         sigma_pred = nn.functional.softplus(raw_pred[:, 1:2])
 
         # T(x) = clamp(T_plate + x * |f_T(x)|, min=0.0, max=1.0): temperature strictly starts at T_plate and heats
-        T_pred = torch.clamp(T_plate_target_norm + x_norm * torch.abs(raw_pred[:, 2:3]), min=0.0, max=1.0)
+        t_pred = torch.clamp(t_plate_target_norm + x_norm * torch.abs(raw_pred[:, 2:3]), min=0.0, max=1.0)
 
         # strain(x) = x * |f_strain(x)|: strain strictly starts at 0 and cannot be negative
         strain_pred = x_norm * torch.abs(raw_pred[:, 3:4])
@@ -138,5 +138,5 @@ class BallisticHardPINN(nn.Module):
         # damage(x) = clamp(x * |f_damage(x)|, 0.0, 1.0): damage strictly starts at 0 and is bounded in [0, 1]
         damage_pred = torch.clamp(x_norm * torch.abs(raw_pred[:, 4:5]), min=0.0, max=1.0)
 
-        return torch.cat([V_pred, sigma_pred, T_pred, strain_pred, damage_pred], dim=1)
+        return torch.cat([v_pred, sigma_pred, t_pred, strain_pred, damage_pred], dim=1)
 

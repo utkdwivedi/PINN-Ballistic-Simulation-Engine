@@ -136,16 +136,16 @@ class BallisticPINN(nn.Module):
 
 def compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device, *, model=None):
     """Pass the producing model for training-mode BallisticPINN batches."""
-    V_norm = preds_norm[:, 0:1]
+    v_norm = preds_norm[:, 0:1]
     sigma_norm = preds_norm[:, 1:2]
-    T_norm = preds_norm[:, 2:3]
+    t_norm = preds_norm[:, 2:3]
     eps_norm = preds_norm[:, 3:4]
     damage_norm = preds_norm[:, 4:5]
 
     # Denormalise to physical units
-    V = denorm_target(V_norm, "V_ms")
+    v = denorm_target(v_norm, "V_ms")
     sigma = denorm_target(sigma_norm, "sigma_MPa")
-    T = denorm_target(T_norm, "T_K")
+    t = denorm_target(t_norm, "T_K")
     eps = denorm_target(eps_norm, "strain")
     damage = denorm_target(damage_norm, "damage")
 
@@ -172,32 +172,32 @@ def compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device, *, mode
             ])
         return torch.autograd.grad(values, x_mm, torch.ones_like(values), create_graph=True)[0]
 
-    dV_dx = spatial_grad(V)
-    dT_dx = spatial_grad(T)
+    dv_dx = spatial_grad(v)
+    dt_dx = spatial_grad(t)
     deps_dx = spatial_grad(eps)
     # Convert derivative units: per‑norm‑x → per‑metre (scale = 10)
     scale = 10.0
-    dV_dx = dV_dx * scale
-    dT_dx = dT_dx * scale
+    dv_dx = dv_dx * scale
+    dt_dx = dt_dx * scale
     deps_dx = deps_dx * scale
 
     # Material property lookup (per sample)
     mat_ids = batch_x[:, 3].long()
-    A = mat_tensors["A"][mat_ids].unsqueeze(1)
-    B = mat_tensors["B"][mat_ids].unsqueeze(1)
+    jc_a = mat_tensors["A"][mat_ids].unsqueeze(1)
+    jc_b = mat_tensors["B"][mat_ids].unsqueeze(1)
     n = mat_tensors["n"][mat_ids].unsqueeze(1)
-    C = mat_tensors["C"][mat_ids].unsqueeze(1)
+    jc_c = mat_tensors["C"][mat_ids].unsqueeze(1)
     m = mat_tensors["m"][mat_ids].unsqueeze(1)
-    Tmelt = mat_tensors["T_melt"][mat_ids].unsqueeze(1)
+    t_melt = mat_tensors["T_melt"][mat_ids].unsqueeze(1)
     rho = mat_tensors["rho"][mat_ids].unsqueeze(1)
-    Cp = mat_tensors["Cp"][mat_ids].unsqueeze(1)
+    cp = mat_tensors["Cp"][mat_ids].unsqueeze(1)
 
     # Strain rate from velocity (effective stress target → V)
-    eps_dot = V / (SHEAR_ZONE_WIDTH_RATIO * D_BULLET_M * SQRT3)
+    eps_dot = v / (SHEAR_ZONE_WIDTH_RATIO * D_BULLET_M * SQRT3)
 
     # JC constitutive residual (compare to sigma_JC·(1‑D))
     res_jc = jc_constitutive_residual_torch(
-        sigma, eps, eps_dot, T, damage, A, B, n, C, m, Tmelt
+        sigma, eps, eps_dot, t, damage, jc_a, jc_b, n, jc_c, m, t_melt
     )
 
     # Plate thickness per sample (input column 0)
@@ -206,7 +206,7 @@ def compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device, *, mode
 
     # Momentum residual
     res_mom = momentum_residual_torch(
-        x_m, V, dV_dx, sigma, damage,
+        x_m, v, dv_dx, sigma, damage,
         D_BULLET_M, t_plate_m, M_BULLET_KG
     )
 
@@ -215,7 +215,7 @@ def compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device, *, mode
 
     # Energy residual
     res_energy = energy_residual_torch(
-        dT_dx, sigma, damage, deps_dx, rho, Cp
+        dt_dx, sigma, damage, deps_dx, rho, cp
     )
 
     # Non‑dimensionalise each term
@@ -375,12 +375,12 @@ def main():
                 epoch_total += loss_total.item() * n
 
             # End‑of‑epoch statistics
-            N = len(train_ds)
-            epoch_data /= N
-            epoch_phys /= N
-            epoch_total /= N
-            epoch_grad_norm /= N
-            epoch_grad_norm_pre_clip /= N
+            sample_count = len(train_ds)
+            epoch_data /= sample_count
+            epoch_phys /= sample_count
+            epoch_total /= sample_count
+            epoch_grad_norm /= sample_count
+            epoch_grad_norm_pre_clip /= sample_count
             scheduler.step()
 
             # Validation (data MSE only)

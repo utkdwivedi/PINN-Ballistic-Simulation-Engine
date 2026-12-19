@@ -78,9 +78,9 @@ def test_energy_conservation():
         bullet_diameter_mm=7.62
     )
     
-    E_initial = 0.5 * (7.9e-3) * (800.0**2)
+    e_initial = 0.5 * (7.9e-3) * (800.0**2)
     # The exit energy is 1/2 * (m_bullet + m_plug) * V_residual^2
     # E_initial should roughly equal Energy Absorbed + Energy Residual
     # The absorbed energy includes deformation, thermal, and momentum transfer to the plug.
     assert res.energy_absorbed_J > 0
-    assert res.energy_absorbed_J < E_initial
+    assert res.energy_absorbed_J < e_initial

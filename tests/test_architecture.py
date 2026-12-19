@@ -88,9 +88,9 @@ def test_hard_boundary_ansatz_exactness():
     model.eval()
 
     # Generate 100 random configurations at surface x = 0
-    N = 100
-    x = torch.rand(N, 6)
-    x[:, 3] = torch.randint(0, 5, (N,)).float()
+    sample_count = 100
+    x = torch.rand(sample_count, 6)
+    x[:, 3] = torch.randint(0, 5, (sample_count,)).float()
     x[:, 5] = 0.0  # Exactly at impact surface x = 0
 
     with torch.no_grad():
@@ -100,15 +100,15 @@ def test_hard_boundary_ansatz_exactness():
     log10_v0 = x[:, 1:2] * (3.477 - 1.699) + 1.699
     expected_v0_norm = torch.pow(10.0, log10_v0) / 3000.0
 
-    T_plate_phys = x[:, 4:5] * (500.0 - 200.0) + 200.0
-    expected_T_norm = (T_plate_phys - 200.0) / 2300.0
+    t_plate_phys = x[:, 4:5] * (500.0 - 200.0) + 200.0
+    expected_t_norm = (t_plate_phys - 200.0) / 2300.0
 
     # 1. V(0) == V_0
     v_diff = torch.max(torch.abs(out[:, 0:1] - expected_v0_norm)).item()
     assert v_diff < 1e-6, f"V(0) != V_0 at impact surface: max_diff={v_diff}"
 
     # 2. T(0) == T_plate
-    t_diff = torch.max(torch.abs(out[:, 2:3] - expected_T_norm)).item()
+    t_diff = torch.max(torch.abs(out[:, 2:3] - expected_t_norm)).item()
     assert t_diff < 1e-6, f"T(0) != T_plate at impact surface: max_diff={t_diff}"
 
     # 3. strain(0) == 0.0

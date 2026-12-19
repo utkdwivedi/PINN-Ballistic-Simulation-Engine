@@ -64,6 +64,8 @@ def test_residual_gradient_flow():
     loss.backward()
 
     # Check input projection grad norm vs out projection grad norm
+    assert model.in_proj.weight.grad is not None
+    assert model.out_proj.weight.grad is not None
     in_grad_norm = model.in_proj.weight.grad.norm().item()
     out_grad_norm = model.out_proj.weight.grad.norm().item()
 
@@ -153,6 +155,7 @@ def test_hard_pinn_no_dead_relu_in_sigma():
     assert sigma > 0.0, "Flow stress must be strictly positive"
     sigma.backward()
     grad = model.backbone.out_proj.bias.grad
+    assert grad is not None
     assert grad[1].abs() > 0.0, "Flow stress gradient must not vanish (no dead ReLU)"
 
 

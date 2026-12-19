@@ -153,16 +153,16 @@ def generate_graphs(output_dir):
     
     # 7. Residual Velocity vs Impact Velocity (V_r vs V_i)
     v_sweep = np.linspace(200, 1500, 30)
-    vr_num = []
+    vr_samples = []
     
     res_base = simulate_ballistic_impact(t_plate, mat_name, 298.0, 1000.0, m_bullet, d_bullet, 0.0)
     v50_num = res_base.ballistic_limit_ms
     
     for v in v_sweep:
         res = simulate_ballistic_impact(t_plate, mat_name, 298.0, float(v), m_bullet, d_bullet, 0.0)
-        vr_num.append(res.residual_velocity_ms)
+        vr_samples.append(res.residual_velocity_ms)
         
-    vr_num = np.array(vr_num)
+    vr_num = np.array(vr_samples)
     
     mat = MATERIALS[mat_name]
     t_m = t_plate * 1e-3

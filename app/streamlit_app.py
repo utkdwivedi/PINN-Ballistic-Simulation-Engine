@@ -1,6 +1,7 @@
 # APP – Streamlit Demo App
 
 # app/streamlit_app.py
+import numpy as np
 import streamlit as st
 import torch
 
@@ -22,18 +23,18 @@ def pinn_velocity_through_depth(
     velocity: float,
     num_points: int = 200,
     checkpoint: str = "models/hardpinn.pt",
-):
+) -> tuple[np.ndarray, np.ndarray]:
     # build a simple dataset for the desired trajectory points
-    import numpy as np
-    inp = {
+    depth = np.linspace(0, thickness, num_points)
+    inp: dict[str, float | np.ndarray] = {
         "thickness_mm": thickness,
         "velocity_ms": velocity,
         "obliquity_deg": 0.0,
         "material_id": 0,
         "plate_temperature_K": 298.0,
-        "x_mm": np.linspace(0, thickness, num_points),
+        "x_mm": depth,
     }
-    inp_arr = np.column_stack(
+    inp_arr: np.ndarray = np.column_stack(
         [inp[k] for k in INPUT_COLS]
     )
     tensor = torch.from_numpy(inp_arr.astype("float32"))
@@ -43,7 +44,7 @@ def pinn_velocity_through_depth(
     with torch.no_grad():
         out = model(tensor)
     v_pred = out[:, 0].numpy()  # V_ms
-    return inp["x_mm"], v_pred
+    return depth, v_pred
 
 st.title("Ballistic Penetration Demo – Simulator vs. PINN")
 

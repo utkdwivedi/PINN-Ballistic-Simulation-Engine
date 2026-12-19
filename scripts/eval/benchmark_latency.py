@@ -16,6 +16,7 @@ import json
 import os
 import sys
 import time
+from collections.abc import Iterable
 
 import numpy as np
 import torch
@@ -55,7 +56,7 @@ def benchmark_numerical_simulation(n_trials: int = 50) -> dict:
     }
 
 
-def benchmark_neural_single_query(model, n_queries: int = 1000) -> dict:
+def benchmark_neural_single_query(model: torch.nn.Module, n_queries: int = 1000) -> dict:
     """Measure single-sample latency percentiles (P50, P95, P99)."""
     model.eval()
     x = torch.rand(1, 6)
@@ -85,7 +86,7 @@ def benchmark_neural_single_query(model, n_queries: int = 1000) -> dict:
     }
 
 
-def benchmark_neural_batch_throughput(model, batch_sizes=(1, 64, 256, 1024, 10000)) -> dict:
+def benchmark_neural_batch_throughput(model: torch.nn.Module, batch_sizes: Iterable[int] = (1, 64, 256, 1024, 10000)) -> dict:
     """Measure throughput across multiple batch sizes."""
     model.eval()
     results = {}

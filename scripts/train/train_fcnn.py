@@ -111,6 +111,7 @@ def main():
         num_workers=0, pin_memory=(device.type == "cuda")
     )
 
+    model: nn.Module
     if args.arch == "hard_pinn":
         model = BallisticHardPINN(
             num_materials=NUM_MATERIALS, embedding_dim=EMBEDDING_DIM,
@@ -131,7 +132,7 @@ def main():
     total_params = sum(p.numel() for p in model.parameters())
     print(f"Architecture: {args.arch} | Model parameters: {total_params:,}")
 
-    history = {"train_loss": [], "val_loss": []}
+    history: dict[str, list[float]] = {"train_loss": [], "val_loss": []}
     best_val = float("inf")
     os.makedirs("models", exist_ok=True)
 

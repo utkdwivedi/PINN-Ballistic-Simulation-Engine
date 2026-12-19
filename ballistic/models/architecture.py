@@ -81,6 +81,8 @@ class BallisticHardPINN(nn.Module):
       - strain(x) >= 0
       - damage(x) in [0, 1.0]
     """
+    v_max_target: torch.Tensor
+
     def __init__(self, num_materials: int = 5, embedding_dim: int = 8,
                  hidden_dim: int = 256, n_blocks: int = 3):
         super().__init__()

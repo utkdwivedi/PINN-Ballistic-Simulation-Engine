@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import TypedDict
 
 import numpy as np
 
@@ -382,6 +383,18 @@ def _compute_n_steps(t_plate_m: float) -> int:
     return min(max(math.ceil(t_plate_m / SPATIAL_RESOLUTION_M), MIN_STEPS), MAX_STEPS)
 
 
+class _PenetrationResult(TypedDict):
+    penetrated: bool
+    exit_velocity: float
+    penetration_depth_m: float
+    peak_temperature_K: float
+    peak_strain: float
+    peak_damage: float
+    energy_absorbed_J: float
+    sigma_avg_MPa: float
+    final_epsilon_dot: float
+
+
 def _integrate_penetration(
     v0: float, t_plate_m: float, r_m: float,
     m_kg: float, mat: dict, t0: float,
@@ -389,7 +402,7 @@ def _integrate_penetration(
     rate_model: int = _RATE_JC,
     shear_angle: float = PLUG_SHEAR_ANGLE_DEG,
     clamp_low_rate: bool = True
-) -> dict[str, float]:
+) -> _PenetrationResult:
     d = 2.0 * r_m
     n_steps = _compute_n_steps(t_plate_m)
 
@@ -813,8 +826,16 @@ if __name__ == "__main__":
     print("  simulation.py — Full Test Suite")
     print("=" * 70)
 
-    base = {"material_name": "RHA_steel", "bullet_velocity_ms": 715.0,
-            "bullet_mass_g": 7.9, "bullet_diameter_mm": 7.62}
+    class _ExampleInputs(TypedDict):
+        material_name: str
+        bullet_velocity_ms: float
+        bullet_mass_g: float
+        bullet_diameter_mm: float
+
+    base: _ExampleInputs = {
+        "material_name": "RHA_steel", "bullet_velocity_ms": 715.0,
+        "bullet_mass_g": 7.9, "bullet_diameter_mm": 7.62,
+    }
 
     # S1: Thickness sweep
     print("\n>>> S1: Thickness sweep\n")

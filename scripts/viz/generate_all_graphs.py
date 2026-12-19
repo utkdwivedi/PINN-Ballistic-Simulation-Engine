@@ -151,7 +151,7 @@ def section_1_single_trajectory():
     ax.yaxis.set_major_formatter(ticker.ScalarFormatter(useMathText=True))
     ax.ticklabel_format(style='sci', axis='y', scilimits=(0,0))
 
-    plt.tight_layout(rect=[0, 0, 1, 0.96])
+    plt.tight_layout(rect=(0, 0, 1, 0.96))
     save("02_all_state_variables")
 
     # ── 1c. Energy Bookkeeping (KE + Absorbed) ─────────────────────
@@ -494,17 +494,17 @@ def section_7_validation():
 
     # ── 7a. Parity Plot (Numerical vs Analytical V_r) ──────────────
     v_list = np.linspace(300, 1500, 25)
-    vr_num = []
-    vr_ri  = []
+    numerical_samples = []
+    analytical_samples = []
     for v in v_list:
         res = simulate_ballistic_impact(T_PLATE, MAT, 298.0, float(v),
                                          M_BULLET, D_BULLET)
-        vr_num.append(res.residual_velocity_ms)
+        numerical_samples.append(res.residual_velocity_ms)
         ri = recht_ipson(float(v), T_PLATE, MAT, M_BULLET, D_BULLET)
-        vr_ri.append(ri.residual_velocity_ms)
+        analytical_samples.append(ri.residual_velocity_ms)
 
-    vr_num = np.array(vr_num)
-    vr_ri  = np.array(vr_ri)
+    vr_num = np.array(numerical_samples)
+    vr_ri = np.array(analytical_samples)
 
     _, ax = plt.subplots(figsize=(7, 7))
     lim = max(max(vr_num), max(vr_ri)) * 1.1
@@ -589,7 +589,7 @@ def section_8_heatmap():
     for i in range(len(thicknesses)):
         for j in range(len(velocities)):
             val = peak_t_grid[i, j]
-            color = 'white' if val > (peak_t_grid.max() + peak_t_grid.min())/2 else 'black'
+            color = 'white' if val > (np.max(peak_t_grid) + np.min(peak_t_grid))/2 else 'black'
             ax.text(j, i, f'{val:.0f}', ha='center', va='center',
                     color=color, fontweight='bold', fontsize=9)
 

@@ -24,10 +24,14 @@ Run: python physics_residuals.py
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from ballistic.simulation import SHEAR_ZONE_WIDTH_RATIO
+
+if TYPE_CHECKING:
+    from torch import Tensor
 
 # ===================================================================
 #  CONSTANTS (shared with simulation.py)
@@ -101,23 +105,24 @@ def jc_constitutive_residual_np(
     sigma_jc = term1 * term2 * term3
     # sigma_pred is effective stress; sigma_jc is raw JC.
     # Compare sigma_pred against sigma_jc * (1 - damage)
-    return sigma_pred - sigma_jc * (1.0 - damage)
+    residual: np.ndarray = sigma_pred - sigma_jc * (1.0 - damage)
+    return residual
 
 
 def jc_constitutive_residual_torch(
-    sigma_pred,    # torch.Tensor — network output (effective stress, MPa).
+    sigma_pred: Tensor,  # torch.Tensor — network output (effective stress, MPa).
                     # sigma is the EFFECTIVE stress σ_eff = σ_raw · (1 - D).
-    epsilon,       # torch.Tensor — strain (from input or predicted)
-    epsilon_dot,   # torch.Tensor — strain rate
-    T,             # torch.Tensor — temperature (K)
-    damage,        # torch.Tensor — damage [0, 1].
+    epsilon: Tensor,  # torch.Tensor — strain (from input or predicted)
+    epsilon_dot: Tensor,  # torch.Tensor — strain rate
+    T: Tensor,  # torch.Tensor — temperature (K)
+    damage: Tensor,  # torch.Tensor — damage [0, 1].
                     # The simulator stores RAW JC stress; the PINN predicts σ_eff.
                     # We compare sigma_pred against σ_JC · (1 - D).
-    A: float, B: float, n: float, C: float, m: float,
-    T_melt: float,
+    A: float | Tensor, B: float | Tensor, n: float | Tensor, C: float | Tensor, m: float | Tensor,
+    T_melt: float | Tensor,
     epsilon_dot_ref: float = 1.0,
     T_room: float = T_ROOM,
-):
+) -> Tensor:
     """
     JC constitutive residual (PyTorch, differentiable).
 
@@ -193,23 +198,24 @@ def momentum_residual_np(
     perimeter = math.pi * d_eff         # m
     f = tau * perimeter * t_plate_m     # N
 
-    return m_bullet_kg * V * dV_dx + f
+    residual: np.ndarray = m_bullet_kg * V * dV_dx + f
+    return residual
 
 
 def momentum_residual_torch(
-    x,              # torch.Tensor - penetration depth (m)
-    V,              # torch.Tensor — velocity (m/s)
-    dV_dx,          # torch.Tensor — velocity gradient (from autograd)
-    sigma,          # torch.Tensor — flow stress (MPa).
+    x: Tensor,  # torch.Tensor - penetration depth (m)
+    V: Tensor,  # torch.Tensor — velocity (m/s)
+    dV_dx: Tensor,  # torch.Tensor — velocity gradient (from autograd)
+    sigma: Tensor,  # torch.Tensor — flow stress (MPa).
                       # sigma is already the effective stress σ_eff = σ_raw · (1 - D)
                       # from the simulator; the damage factor must NOT be applied again.
-    damage,         # torch.Tensor — damage [0, 1] — included for API compatibility;
+    damage: Tensor,  # torch.Tensor — damage [0, 1] — included for API compatibility;
                       # does NOT enter the residual calculation here.
     d_bullet_m: float,
-    t_plate_m: float,
+    t_plate_m: float | Tensor,
     m_bullet_kg: float,
     shear_angle_deg: float = 6.0,
-):
+) -> Tensor:
     """
     Momentum ODE residual (PyTorch, differentiable).
 
@@ -262,14 +268,15 @@ def strain_residual_np(
     """
     w = shear_zone_width_ratio * d_bullet_m
     expected = 1.0 / (w * SQRT3)
-    return d_eps_dx - expected
+    residual: np.ndarray = d_eps_dx - expected
+    return residual
 
 
 def strain_residual_torch(
-    d_eps_dx,       # torch.Tensor — strain gradient (from autograd)
+    d_eps_dx: Tensor,  # torch.Tensor — strain gradient (from autograd)
     d_bullet_m: float,
     shear_zone_width_ratio: float = SHEAR_ZONE_WIDTH_RATIO,
-):
+) -> Tensor:
     """Strain evolution residual (PyTorch, differentiable)."""
     w = shear_zone_width_ratio * d_bullet_m
     expected = 1.0 / (w * SQRT3)
@@ -306,21 +313,22 @@ def energy_residual_np(
         r = dT/dx - β·σ·dε_dx / (ρ·Cp)    (should → 0)
     """
     expected = beta * sigma * 1e6 * d_eps_dx / (rho * Cp)
-    return dT_dx - expected
+    residual: np.ndarray = dT_dx - expected
+    return residual
 
 
 def energy_residual_torch(
-    dT_dx,          # torch.Tensor — temperature gradient (from autograd)
-    sigma,          # torch.Tensor — flow stress (MPa).
+    dT_dx: Tensor,  # torch.Tensor — temperature gradient (from autograd)
+    sigma: Tensor,  # torch.Tensor — flow stress (MPa).
                       # sigma is already the effective stress σ_eff = σ_raw · (1 - D)
                       # from the simulator; the damage factor must NOT be applied again.
-    damage,         # torch.Tensor — damage [0, 1] — included for API compatibility;
+    damage: Tensor,  # torch.Tensor — damage [0, 1] — included for API compatibility;
                       # does NOT enter the residual calculation here.
-    d_eps_dx,       # torch.Tensor — strain gradient
-    rho: float,
-    Cp: float,
+    d_eps_dx: Tensor,  # torch.Tensor — strain gradient
+    rho: float | Tensor,
+    Cp: float | Tensor,
     beta: float = TAYLOR_QUINNEY_BETA,
-):
+) -> Tensor:
     """Adiabatic heating residual (PyTorch, differentiable).
 
     Temperature evolves as:

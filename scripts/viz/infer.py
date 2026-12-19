@@ -32,7 +32,7 @@ from ballistic.physics.johnson_cook import MATERIALS
 
 
 def load_model(checkpoint: str = "models/pinn_production_best.pt",
-               meta: str = "models/pinn_production_meta.json"):
+               meta: str = "models/pinn_production_meta.json") -> tuple[torch.nn.Module, dict]:
     with open(meta) as f:
         m = json.load(f)
 

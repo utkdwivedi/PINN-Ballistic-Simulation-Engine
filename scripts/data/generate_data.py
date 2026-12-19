@@ -35,7 +35,9 @@ MATERIAL_VELOCITY_RANGES = {
 }
 
 
-def sample_space(n_samples: int, seed: int = 42):
+def sample_space(
+    n_samples: int, seed: int = 42,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, list[str]]:
     """
     Sample the 5D input space using Latin Hypercube Sampling for maximum coverage.
     Uses per-material velocity ranges to balance perforation rates.

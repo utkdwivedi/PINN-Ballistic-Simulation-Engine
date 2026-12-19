@@ -274,6 +274,7 @@ def main():
     val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, pin_memory=device.type == "cuda")
 
     # Model selection
+    model: nn.Module
     if args.arch == "hard_pinn":
         model = BallisticHardPINN(num_materials=NUM_MATERIALS, embedding_dim=EMBEDDING_DIM, hidden_dim=HIDDEN_DIM, n_blocks=3).to(device)
     elif args.arch == "resmlp":

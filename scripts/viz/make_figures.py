@@ -21,6 +21,7 @@ import sys
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.figure import Figure
 
 # Ensure repo root is on sys.path
 sys.path.insert(0, os.path.abspath("."))
@@ -63,7 +64,7 @@ FIGURES_DIR = os.path.join("results", "figures")
 os.makedirs(FIGURES_DIR, exist_ok=True)
 
 
-def save_fig(fig, name: str):
+def save_fig(fig: Figure, name: str) -> None:
     """Save figure in 300 DPI PNG, PDF, and SVG."""
     for ext in ["png", "pdf", "svg"]:
         path = os.path.join(FIGURES_DIR, f"{name}.{ext}")

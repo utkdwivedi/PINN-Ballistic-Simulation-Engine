@@ -34,7 +34,8 @@ Numeric = float | NDArray[np.floating]
 def _cs_dif_scalar(eps_dot: float, d: float, q: float) -> float:
     """CS Dynamic Increase Factor (scalar). Guards eps_dot <= 0."""
     safe_dot = max(eps_dot, 0.0)
-    return 1.0 + (safe_dot / d) ** (1.0 / q)
+    factor: float = 1.0 + (safe_dot / d) ** (1.0 / q)
+    return factor
 
 # ===========================================================
 # NUMBA BATCH LOOP — replaces np.vectorize (C-speed)
@@ -81,7 +82,7 @@ if __name__ == "__main__":
         if "cs_D" not in mat or "cs_q" not in mat:
             continue
         print(f"  {mat['label']}  (D={mat['cs_D']}, q={mat['cs_q']})")
-        sigma_s, _ = johnson_cook_stress(
+        sigma_s, _terms = johnson_cook_stress(
             0.3, 1.0, T_ROOM, mat["A"], mat["B"], mat["n"],
             mat["C"], mat["m"], T_melt=mat["T_melt"])
         for rate in test_rates:

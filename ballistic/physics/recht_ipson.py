@@ -225,7 +225,8 @@ def lambert_jonas(
     if V0_ms <= V50_ms:
         return 0.0
     a = m_p_kg / (m_p_kg + m_plug_kg)
-    return a * (V0_ms**p - V50_ms**p) ** (1.0 / p)
+    residual: float = a * (V0_ms**p - V50_ms**p) ** (1.0 / p)
+    return residual
 
 
 # ===================================================================
@@ -236,7 +237,7 @@ def validate_against_simulation(
     plate_thickness_mm: float = 10.0,
     material_name: str = "RHA_steel",
     velocities_ms: list | None = None,
-    **kwargs,
+    **kwargs: float,
 ) -> list:
     """
     Run both Recht-Ipson (analytical) and simulation.py (numerical)

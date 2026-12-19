@@ -139,7 +139,7 @@ def _jc_sigma_scalar(
     jc_a: float, jc_b: float, n: float, jc_c: float, m: float,
     t_melt: float, eps_dot_ref: float, t_room: float,
     clamp_low_rate: bool = True
-) -> tuple:
+) -> tuple[float, float, float, float]:
     """
     Johnson-Cook flow stress (scalar, MPa).
     Returns (sigma, term1, term2, term3).

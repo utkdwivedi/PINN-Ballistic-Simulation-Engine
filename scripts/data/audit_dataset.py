@@ -80,7 +80,7 @@ def main():
     print("=" * 60)
 
     os.makedirs("results/reports", exist_ok=True)
-    summary = {}
+    summary: dict[str, dict | int | bool] = {}
     all_valid = True
     total_rows = 0
 

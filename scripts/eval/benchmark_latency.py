@@ -16,6 +16,7 @@ import json
 import os
 import sys
 import time
+from collections.abc import Iterable
 
 import numpy as np
 import torch
@@ -55,7 +56,7 @@ def benchmark_numerical_simulation(n_trials: int = 50) -> dict:
     }
 
 
-def benchmark_neural_single_query(model, n_queries: int = 1000) -> dict:
+def benchmark_neural_single_query(model: torch.nn.Module, n_queries: int = 1000) -> dict:
     """Measure single-sample latency percentiles (P50, P95, P99)."""
     model.eval()
     x = torch.rand(1, 6)
@@ -85,7 +86,7 @@ def benchmark_neural_single_query(model, n_queries: int = 1000) -> dict:
     }
 
 
-def benchmark_neural_batch_throughput(model, batch_sizes=[1, 64, 256, 1024, 10000]) -> dict:
+def benchmark_neural_batch_throughput(model: torch.nn.Module, batch_sizes: Iterable[int] = (1, 64, 256, 1024, 10000)) -> dict:
     """Measure throughput across multiple batch sizes."""
     model.eval()
     results = {}
@@ -144,7 +145,7 @@ def main():
 
     print("\n[3/4] Benchmarking Batched Neural Surrogate Throughput...")
     batch_bench = benchmark_neural_batch_throughput(model)
-    for bs_str, bdata in batch_bench.items():
+    for bdata in batch_bench.values():
         speedup = bdata["throughput_qps"] / num_bench["qps"]
         print(f"  Batch {bdata['batch_size']:5d} : Latency = {bdata['latency_ms']:7.2f} ms | Throughput = {bdata['throughput_qps']:10.1f} queries/s | Speedup = {speedup:8.1f}x")
 
@@ -192,7 +193,7 @@ def main():
 | Batch Size | Batch Latency (ms) | Inference Throughput (queries/sec) | Speedup vs Numerical RK4 |
 | :---: | :---: | :---: | :---: |
 """
-    for bs_str, bdata in batch_bench.items():
+    for bdata in batch_bench.values():
         sp = bdata["throughput_qps"] / num_bench["qps"]
         md_content += f"| {bdata['batch_size']:,} | {bdata['latency_ms']:.2f} ms | {bdata['throughput_qps']:,.0f} qps | **{sp:,.1f}x** |\n"
 

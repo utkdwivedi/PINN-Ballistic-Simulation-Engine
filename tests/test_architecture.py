@@ -64,6 +64,8 @@ def test_residual_gradient_flow():
     loss.backward()
 
     # Check input projection grad norm vs out projection grad norm
+    assert model.in_proj.weight.grad is not None
+    assert model.out_proj.weight.grad is not None
     in_grad_norm = model.in_proj.weight.grad.norm().item()
     out_grad_norm = model.out_proj.weight.grad.norm().item()
 
@@ -88,9 +90,9 @@ def test_hard_boundary_ansatz_exactness():
     model.eval()
 
     # Generate 100 random configurations at surface x = 0
-    N = 100
-    x = torch.rand(N, 6)
-    x[:, 3] = torch.randint(0, 5, (N,)).float()
+    sample_count = 100
+    x = torch.rand(sample_count, 6)
+    x[:, 3] = torch.randint(0, 5, (sample_count,)).float()
     x[:, 5] = 0.0  # Exactly at impact surface x = 0
 
     with torch.no_grad():
@@ -100,15 +102,15 @@ def test_hard_boundary_ansatz_exactness():
     log10_v0 = x[:, 1:2] * (3.477 - 1.699) + 1.699
     expected_v0_norm = torch.pow(10.0, log10_v0) / 3000.0
 
-    T_plate_phys = x[:, 4:5] * (500.0 - 200.0) + 200.0
-    expected_T_norm = (T_plate_phys - 200.0) / 2300.0
+    t_plate_phys = x[:, 4:5] * (500.0 - 200.0) + 200.0
+    expected_t_norm = (t_plate_phys - 200.0) / 2300.0
 
     # 1. V(0) == V_0
     v_diff = torch.max(torch.abs(out[:, 0:1] - expected_v0_norm)).item()
     assert v_diff < 1e-6, f"V(0) != V_0 at impact surface: max_diff={v_diff}"
 
     # 2. T(0) == T_plate
-    t_diff = torch.max(torch.abs(out[:, 2:3] - expected_T_norm)).item()
+    t_diff = torch.max(torch.abs(out[:, 2:3] - expected_t_norm)).item()
     assert t_diff < 1e-6, f"T(0) != T_plate at impact surface: max_diff={t_diff}"
 
     # 3. strain(0) == 0.0
@@ -153,6 +155,7 @@ def test_hard_pinn_no_dead_relu_in_sigma():
     assert sigma > 0.0, "Flow stress must be strictly positive"
     sigma.backward()
     grad = model.backbone.out_proj.bias.grad
+    assert grad is not None
     assert grad[1].abs() > 0.0, "Flow stress gradient must not vanish (no dead ReLU)"
 
 

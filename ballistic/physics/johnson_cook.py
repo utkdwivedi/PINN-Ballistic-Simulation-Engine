@@ -12,7 +12,6 @@ from __future__ import annotations
 import json
 import math
 import os
-from typing import Union
 
 import numpy as np
 from numpy.typing import NDArray
@@ -26,7 +25,7 @@ except ImportError:
         return _d
     njit = _dummy_njit  # type: ignore[assignment]
 
-Numeric = Union[float, NDArray[np.floating]]
+Numeric = float | NDArray[np.floating]
 T_ROOM: float = 298.0
 
 
@@ -126,7 +125,6 @@ MATERIALS: dict[str, dict] = _load_materials()
 
 def reload_materials() -> None:
     """Hot-reload materials from JSON without restarting the runtime."""
-    global MATERIALS
     MATERIALS.clear()
     MATERIALS.update(_load_materials())
 
@@ -137,26 +135,26 @@ def reload_materials() -> None:
 
 @njit(nogil=True, cache=True)
 def _jc_sigma_scalar(
-    eps: float, eps_dot: float, T: float,
-    A: float, B: float, n: float, C: float, m: float,
-    T_melt: float, eps_dot_ref: float, T_room: float,
+    eps: float, eps_dot: float, t: float,
+    jc_a: float, jc_b: float, n: float, jc_c: float, m: float,
+    t_melt: float, eps_dot_ref: float, t_room: float,
     clamp_low_rate: bool = True
-) -> tuple:
+) -> tuple[float, float, float, float]:
     """
     Johnson-Cook flow stress (scalar, MPa).
     Returns (sigma, term1, term2, term3).
     """
     eps = max(eps, 0.0)
-    term1 = A + B * (eps ** n)
+    term1 = jc_a + jc_b * (eps ** n)
 
     eps_star = max(eps_dot / eps_dot_ref, 1e-10)
-    rate_term = 1.0 + C * math.log(eps_star)
+    rate_term = 1.0 + jc_c * math.log(eps_star)
     # Ensure residual strength stays > 0 even for very large C and small eps_star
     term2 = max(rate_term, 1.0) if clamp_low_rate else max(rate_term, 0.01)
 
-    denom = T_melt - T_room
-    T_star = min(max((T - T_room) / denom, 0.0), 1.0) if denom > 0.0 else 0.0
-    term3 = 1.0 - (T_star ** m)
+    denom = t_melt - t_room
+    t_star = min(max((t - t_room) / denom, 0.0), 1.0) if denom > 0.0 else 0.0
+    term3 = 1.0 - (t_star ** m)
 
     return term1 * term2 * term3, term1, term2, term3
 
@@ -167,21 +165,21 @@ def _jc_sigma_scalar(
 
 @njit(nogil=True, cache=True)
 def _jc_sigma_batch(
-    eps: np.ndarray, edot: np.ndarray, T: np.ndarray,
-    A: float, B: float, n: float, C: float, m: float,
-    T_melt: float, eps_dot_ref: float, T_room: float,
+    eps: np.ndarray, edot: np.ndarray, t: np.ndarray,
+    jc_a: float, jc_b: float, n: float, jc_c: float, m: float,
+    t_melt: float, eps_dot_ref: float, t_room: float,
     clamp_low_rate: bool = True
 ) -> tuple:
     """Compiled loop over arrays. Each element calls the scalar kernel."""
-    N = eps.shape[0]
-    sigma = np.empty(N)
-    t1 = np.empty(N)
-    t2 = np.empty(N)
-    t3 = np.empty(N)
-    for i in range(N):
+    sample_count = eps.shape[0]
+    sigma = np.empty(sample_count)
+    t1 = np.empty(sample_count)
+    t2 = np.empty(sample_count)
+    t3 = np.empty(sample_count)
+    for i in range(sample_count):
         s, a, b, c = _jc_sigma_scalar(
-            eps[i], edot[i], T[i],
-            A, B, n, C, m, T_melt, eps_dot_ref, T_room, clamp_low_rate)
+            eps[i], edot[i], t[i],
+            jc_a, jc_b, n, jc_c, m, t_melt, eps_dot_ref, t_room, clamp_low_rate)
         sigma[i] = s
         t1[i] = a
         t2[i] = b
@@ -194,11 +192,11 @@ def _jc_sigma_batch(
 # ===========================================================
 
 def johnson_cook_stress(
-    epsilon: Numeric, epsilon_dot: Numeric, T: Numeric,
-    A: float, B: float, n: float, C: float, m: float,
-    T_melt: float,
+    epsilon: Numeric, epsilon_dot: Numeric, T: Numeric,  # noqa: N803
+    A: float, B: float, n: float, C: float, m: float,  # noqa: N803
+    T_melt: float,  # noqa: N803
     epsilon_dot_ref: float = 1.0,
-    T_room: float = T_ROOM,
+    T_room: float = T_ROOM,  # noqa: N803
     clamp_low_rate: bool = True
 ) -> tuple[Numeric, dict[str, Numeric]]:
     """
@@ -218,13 +216,13 @@ def johnson_cook_stress(
                    "thermal_softening": t3}
 
     # Array path: broadcast + compiled batch
-    e, ed, Tv = np.broadcast_arrays(
+    e, ed, tv = np.broadcast_arrays(
         np.asarray(epsilon, dtype=np.float64),
         np.asarray(epsilon_dot, dtype=np.float64),
         np.asarray(T, dtype=np.float64))
     shape = e.shape
     sigma, t1, t2, t3 = _jc_sigma_batch(
-        e.ravel(), ed.ravel(), Tv.ravel(),
+        e.ravel(), ed.ravel(), tv.ravel(),
         A, B, n, C, m, T_melt, epsilon_dot_ref, T_room, clamp_low_rate)
     return sigma.reshape(shape), {
         "strain_hardening": t1.reshape(shape),

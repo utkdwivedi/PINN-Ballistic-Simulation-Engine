@@ -1,10 +1,4 @@
-# workflow for validation harness
-# It runs on every push to main and for pull requests.
-# It installs the same Python matrix as the existing Tests workflow, installs
-# the project dependencies, and then executes the validate_against_experiments
-# script. The script will drop outputs into validation/plots/ and print a
-# summary table to stdout.
-name: Experimental Validation
+name: Validation harness and data availability
 
 on:
   push:
@@ -13,22 +7,64 @@ on:
     branches: [ main ]
 
 jobs:
+  harness:
+    name: Synthetic harness tests and dataset check
+    runs-on: ubuntu-latest
+    outputs:
+      has_data: ${{ steps.data.outputs.has_data }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Check for experimental CSVs
+        id: data
+        shell: python
+        run: |
+          import os
+          from pathlib import Path
+
+          count = len(list(Path("validation").glob("*.csv")))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"has_data={str(count > 0).lower()}", file=output)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              if count:
+                  print(f"Found {count} candidate CSV files. See the comparison jobs for results.", file=summary)
+              else:
+                  print("**No experimental data.** Experimental comparison skipped.", file=summary)
+              print("Synthetic harness tests do not establish experimental accuracy.", file=summary)
+      - name: Test harness status handling
+        run: |
+          python -m pip install -e . pytest
+          python -m pytest -q tests/test_validation_status.py tests/test_validation_predictions.py
+
   validate:
+    name: Experimental comparison (Python ${{ matrix.python-version }})
+    needs: harness
+    if: needs.harness.outputs.has_data == 'true'
     runs-on: ubuntu-latest
     strategy:
       matrix:
         python-version: ["3.10", "3.11"]
     steps:
-      - name: Checkout project
-        uses: actions/checkout@v4
-      - name: Setup Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install dependencies
+      - name: Install project
+        run: python -m pip install -e .
+      - name: Run experimental comparison
+        run: python -m scripts.eval.validate_against_experiments
+      - name: Report comparison status
+        if: always()
+        shell: python
+        env:
+          STATUS: ${{ job.status }}
         run: |
-          python -m pip install --upgrade pip
-          pip install numpy pandas pyarrow matplotlib seaborn numba torch scipy pytest
-      - name: Run validation harness
-        run: |
-          python scripts/eval/validate_against_experiments.py
+          import os
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              if os.environ["STATUS"] == "success":
+                  print("Comparison completed. Accuracy was not assessed.", file=summary)
+              else:
+                  print("Comparison did not complete. No validation result.", file=summary)

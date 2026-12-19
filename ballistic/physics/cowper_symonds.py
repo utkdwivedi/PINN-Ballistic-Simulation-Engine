@@ -8,8 +8,6 @@ Run: python stage1_part2_cowper_symonds.py
 """
 from __future__ import annotations
 
-from typing import Union
-
 import numpy as np
 from numpy.typing import NDArray
 
@@ -24,7 +22,7 @@ except ImportError:
 
 from ballistic.physics.johnson_cook import MATERIALS, T_ROOM, johnson_cook_stress
 
-Numeric = Union[float, NDArray[np.floating]]
+Numeric = float | NDArray[np.floating]
 
 
 
@@ -33,26 +31,27 @@ Numeric = Union[float, NDArray[np.floating]]
 # ===========================================================
 
 @njit(nogil=True, cache=True)
-def _cs_dif_scalar(eps_dot: float, D: float, q: float) -> float:
+def _cs_dif_scalar(eps_dot: float, d: float, q: float) -> float:
     """CS Dynamic Increase Factor (scalar). Guards eps_dot <= 0."""
     safe_dot = max(eps_dot, 0.0)
-    return 1.0 + (safe_dot / D) ** (1.0 / q)
+    factor: float = 1.0 + (safe_dot / d) ** (1.0 / q)
+    return factor
 
 # ===========================================================
 # NUMBA BATCH LOOP — replaces np.vectorize (C-speed)
 # ===========================================================
 
 @njit(nogil=True, cache=True)
-def _cs_dif_batch(edot: np.ndarray, D: float, q: float) -> np.ndarray:
+def _cs_dif_batch(edot: np.ndarray, d: float, q: float) -> np.ndarray:
     """Compiled loop over arrays. Each element calls the scalar kernel."""
-    N = edot.shape[0]
-    out = np.empty(N)
-    for i in range(N):
-        out[i] = _cs_dif_scalar(edot[i], D, q)
+    sample_count = edot.shape[0]
+    out = np.empty(sample_count)
+    for i in range(sample_count):
+        out[i] = _cs_dif_scalar(edot[i], d, q)
     return out
 
 
-def cowper_symonds_dif(epsilon_dot: Numeric, D: float, q: float) -> Numeric:
+def cowper_symonds_dif(epsilon_dot: Numeric, D: float, q: float) -> Numeric:  # noqa: N803
     """Scalar fast-path; array via compiled batch (NOT np.vectorize)."""
     if D <= 0.0 or q <= 0.0:
         raise ValueError("Cowper-Symonds constants D and q must be strictly positive.")
@@ -63,7 +62,7 @@ def cowper_symonds_dif(epsilon_dot: Numeric, D: float, q: float) -> Numeric:
 
 
 def cowper_symonds_stress(
-    sigma_static: Numeric, epsilon_dot: Numeric, D: float, q: float,
+    sigma_static: Numeric, epsilon_dot: Numeric, D: float, q: float,  # noqa: N803
 ) -> tuple[Numeric, Numeric]:
     dif = cowper_symonds_dif(epsilon_dot, D, q)
     return sigma_static * dif, dif
@@ -79,11 +78,11 @@ if __name__ == "__main__":
     test_rates = [1e0, 1e2, 1e3, 1e4, 1e5, 1e6]
 
     print("\n--- DIF vs Strain Rate ---\n")
-    for mat_name, mat in MATERIALS.items():
+    for mat in MATERIALS.values():
         if "cs_D" not in mat or "cs_q" not in mat:
             continue
         print(f"  {mat['label']}  (D={mat['cs_D']}, q={mat['cs_q']})")
-        sigma_s, _ = johnson_cook_stress(
+        sigma_s, _terms = johnson_cook_stress(
             0.3, 1.0, T_ROOM, mat["A"], mat["B"], mat["n"],
             mat["C"], mat["m"], T_melt=mat["T_melt"])
         for rate in test_rates:

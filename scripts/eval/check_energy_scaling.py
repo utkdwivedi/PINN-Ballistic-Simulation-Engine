@@ -7,10 +7,14 @@ import os
 import sys
 
 # Add project root to path
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 import torch
-from scripts.train_pinn import (
+from torch.utils.data import DataLoader, Subset
+
+# Import the data loader and the PINN model defined in train_pinn.py
+from ballistic.dataloader import BallisticPINNDataset
+from scripts.train.train_pinn import (
     MAT_A,
     MAT_B,
     MAT_C_JC,
@@ -22,10 +26,6 @@ from scripts.train_pinn import (
     BallisticPINN,
     compute_physics_loss,
 )
-from torch.utils.data import DataLoader, Subset
-
-# Import the data loader and the PINN model defined in train_pinn.py
-from ballistic.dataloader import BallisticPINNDataset
 
 # ------------------------------------------------------------------
 # 1️⃣  Load a tiny slice of the training data (just a few samples)

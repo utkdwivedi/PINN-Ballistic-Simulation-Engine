@@ -2,7 +2,7 @@
 Ballistic Simulation — Unified Inference Script
 
 Usage:
-    python scripts/infer.py \
+    python scripts/viz/infer.py \
         --thickness_mm 12.0 \
         --velocity_ms 850.0 \
         --obliquity_deg 15.0 \
@@ -20,6 +20,8 @@ Outputs predicted physical quantities:
 import argparse
 import json
 import math
+import sys
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -30,7 +32,7 @@ from ballistic.physics.johnson_cook import MATERIALS
 
 
 def load_model(checkpoint: str = "models/pinn_production_best.pt",
-               meta: str = "models/pinn_production_meta.json"):
+               meta: str = "models/pinn_production_meta.json") -> tuple[torch.nn.Module, dict]:
     with open(meta) as f:
         m = json.load(f)
 
@@ -39,6 +41,7 @@ def load_model(checkpoint: str = "models/pinn_production_best.pt",
     embedding_dim = m.get("embedding_dim", 8)
     hidden_dim = m.get("hidden_dim", 256)
 
+    model: torch.nn.Module
     if arch == "hard_pinn":
         model = BallisticHardPINN(
             num_materials=num_materials,
@@ -54,7 +57,9 @@ def load_model(checkpoint: str = "models/pinn_production_best.pt",
             n_blocks=m.get("n_blocks", 3)
         )
     else:
-        from scripts.train_fcnn import BallisticFCNN
+        if __name__ == "__main__" and not __package__:
+            sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+        from scripts.train.train_fcnn import BallisticFCNN
         model = BallisticFCNN(
             num_materials=num_materials,
             embedding_dim=embedding_dim,
@@ -68,7 +73,7 @@ def load_model(checkpoint: str = "models/pinn_production_best.pt",
 
 
 def prepare_input(thickness_mm: float, velocity_ms: float, obliquity_deg: float,
-                  material: str, temperature_K: float, x_mm: float) -> torch.Tensor:
+                  material: str, temperature_K: float, x_mm: float) -> torch.Tensor:  # noqa: N803
     mat_keys = list(MATERIALS.keys())
     if material not in mat_keys:
         raise ValueError(f"Unknown material '{material}'. Available: {mat_keys}")
@@ -119,7 +124,7 @@ def main():
     parser.add_argument("--meta", type=str, default="models/pinn_production_meta.json", help="Path to metadata JSON")
     args = parser.parse_args()
 
-    model, meta = load_model(args.checkpoint, args.meta)
+    model, _ = load_model(args.checkpoint, args.meta)
     x = prepare_input(args.thickness_mm, args.velocity_ms, args.obliquity_deg,
                       args.material, args.temperature_K, args.x_mm)
 

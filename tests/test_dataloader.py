@@ -1,7 +1,4 @@
-import os
-
 import numpy as np
-import pytest
 
 from ballistic.dataloader import BallisticPINNDataset, _denormalize, _log_safe, _normalize
 
@@ -28,16 +25,8 @@ def test_denormalize():
     assert np.isclose(denorm[1], 50.0)
     assert np.isclose(denorm[2], 100.0)
 
-def test_dataset_initialization():
-    # If the debug sample data exists, we can test the dataset directly
-    data_dir = "pinn_data/train"
-    if not os.path.exists(data_dir):
-        data_dir = "pinn_data/_debug_sample"
-        
-    if not os.path.exists(data_dir):
-        pytest.skip(f"No parquet data found at {data_dir} to test dataloader.")
-        
-    ds = BallisticPINNDataset(data_dir, normalize=True)
+def test_dataset_initialization(generated_data):
+    ds = BallisticPINNDataset(generated_data / "train", normalize=True)
     assert len(ds) > 0
     
     # Check shape
@@ -47,7 +36,7 @@ def test_dataset_initialization():
     assert len(y) == 5
     
     stats = ds.get_stats()
-    in_min, in_max = stats["input_range"]
+    _, in_max = stats["input_range"]
     # Because of material_id (which isn't normalized), the max should be around num_materials
     assert in_max > 1.0 and in_max <= 10.0
     

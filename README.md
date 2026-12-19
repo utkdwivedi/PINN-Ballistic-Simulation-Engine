@@ -129,10 +129,10 @@ flowchart TD
     end
 
     subgraph Deploy["3. Deployment & Verification"]
-        OPTIM --> JIT["TorchScript JIT Tracing\n(models/hardpinn.pt)"]
-        JIT --> CLI["Unified CLI Tool\n(scripts/viz/infer.py)"]
-        JIT --> WEB["Interactive Apps\n(Streamlit & Gradio)"]
-        JIT --> BENCH["Automated Test Suite\n(Pytest + CI + Codecov)"]
+        OPTIM --> CLI["Inference CLI\n(models/pinn_production_best.pt)"]
+        OPTIM --> WEB["Interactive Apps\n(models/hardpinn.pt)"]
+        CLI -->|Latency benchmark export| JIT["TorchScript\n(models/pinn_production_traced.pt)"]
+        JIT --> BENCH["Verification tests"]
     end
 ```
 
@@ -189,6 +189,8 @@ Refer to the [historical benchmark record](reports/latency_benchmark.json) and [
 
 ## 🚀 Quick Start & Installation
 
+Run the commands below from the repository root with the environment active. Install the package before running scripts by file path. The wheel contains the `ballistic` library. Scripts, models and sample commands use the checkout. Relative inputs and outputs resolve from the working directory. Quote paths containing spaces.
+
 ### Prerequisites
 - Python 3.10, 3.11, or 3.12
 - Linux, macOS, or Windows
@@ -207,7 +209,7 @@ python -m venv .venv
 # Linux / macOS:
 source .venv/bin/activate
 # Windows PowerShell:
-# .venv\Scripts\Activate.ps1
+# .\.venv\Scripts\Activate.ps1
 
 # Upgrade package manager and install core package
 python -m pip install --upgrade pip
@@ -240,14 +242,14 @@ streamlit run app/streamlit_app.py
 ```
 </details>
 
-**Reproducibility limitation:** The former empty lockfile was removed on `main`; a deterministic dependency environment is not established.
+**Tested environment** on Windows CPU with Python 3.12.10, NumPy 2.5.5, SciPy 1.18.1, pandas 3.1.2, PyArrow 26.0.1, Numba 0.68.1, PyTorch 2.15.0, Matplotlib 3.11.2, pytest 9.2.0 and pytest-cov 7.1.0. These are observed versions. Installation uses the dependency ranges in `pyproject.toml`. Run `python -m pip check` to check consistency.
 
 ---
 
 ## 💻 Usage Guide & CLI Reference
 
 ### 1. Rapid Numerical Simulation (Python API)
-Simulate an individual penetration event using the Numba ODE physics kernel in two lines of Python:
+Simulate an individual penetration event using the Numba ODE physics kernel with Python:
 
 ```python
 from ballistic.simulation import simulate_trajectory
@@ -258,10 +260,9 @@ result = simulate_trajectory(
     bullet_velocity_ms=850.0,      # Projectile impact velocity [m/s]
     bullet_mass_g=7.9,             # Projectile mass (7.62 mm NATO) [g]
     bullet_diameter_mm=7.62,       # Projectile diameter [mm]
-    obliquity_deg=15.0             # Angle of obliquity from normal [deg]
+    obliquity_angle_deg=15.0             # Angle of obliquity from normal [deg]
 )
 
-print(f"Perforation: {result['perforated']}")
 print(f"Residual Velocity: {result['V_ms'][-1]:.2f} m/s")
 print(f"Peak Plate Temperature: {max(result['T_K']):.1f} K")
 ```
@@ -281,41 +282,29 @@ python scripts/viz/infer.py \
     --x_mm 6.0
 ```
 
-#### Output Demonstration:
-```text
-============================================================
-🎯 BALLISTIC SURROGATE PREDICTION
-============================================================
-Input Configuration:
-  • Target Material:       Rolled Homogeneous Armour Steel (RHA)
-  • Plate Thickness:       12.00 mm (Sampling at depth x = 6.00 mm)
-  • Striking Velocity:     850.00 m/s
-  • Target Temperature:    298.00 K
-  • Impact Obliquity:      15.00°
-
-Predicted Physical State:
-  ├── Residual Velocity:   712.45 m/s
-  ├── Flow Stress (σ):     1,184.20 MPa
-  ├── Core Temperature:    412.80 K (+114.8 K heating)
-  ├── Equivalent Strain:   0.428
-  └── Johnson-Cook Damage: 0.384 [Stable Plastic Shear]
-============================================================
-```
+The command prints the checkpoint path and predicted velocity, stress, temperature, strain and damage. For a custom model, supply both `--checkpoint "my run/best.pt"` and `--meta "my run/meta.json"`. See the [checkpoint inventory](models/README.md) for compatible architectures and the different CLI and demo defaults.
 
 #### Available CLI Arguments:
 | Parameter | Type | Default | Description |
 | :--- | :---: | :---: | :--- |
-| `--thickness_mm` | `float` | `12.0` | Target plate thickness ($5 - 50\,\text{mm}$) |
-| `--velocity_ms` | `float` | `850.0` | Impact velocity ($100 - 1500\,\text{m/s}$) |
-| `--obliquity_deg` | `float` | `0.0` | Target obliquity from normal ($0 - 60^\circ$) |
-| `--material` | `str` | `RHA_steel` | Material name (`RHA_steel`, `aluminium_7075_T6`, etc.) |
+| `--thickness_mm` | `float` | Required | Target plate thickness ($5 - 50\,\text{mm}$) |
+| `--velocity_ms` | `float` | Required | Impact velocity ($100 - 1500\,\text{m/s}$) |
+| `--obliquity_deg` | `float` | Required | Target obliquity from normal ($0 - 60^\circ$) |
+| `--material` | `str` | Required | Material name (Required, `aluminium_7075_T6`, etc.) |
 | `--temperature_K` | `float` | `298.0` | Initial target plate temperature ($233 - 373\,\text{K}$) |
-| `--x_mm` | `float` | `0.0` | Query penetration depth coordinate |
+| `--x_mm` | `float` | Required | Query penetration depth coordinate |
 | `--checkpoint` | `str` | `models/pinn_production_best.pt` | Path to PyTorch model weights |
+| `--meta` | `str` | `models/pinn_production_meta.json` | Matching metadata |
 
 ---
 
 ### 3. Full Training Pipeline
+
+Use a disposable checkout for a first run. Generation replaces selected splits in `pinn_data/`. The default physics training prefix `pinn` overlaps tracked weights. Pass a fresh `--save_prefix` to preserve them.
+
+For a small smoke test, run `python -m scripts.data.generate_data --n_samples 200 --seed 42` and then `python scripts/train/train_pinn.py --epochs 1 --batch_size 512 --save_prefix smoke`. The full audit expects at least 1.4 million rows.
+
+**Interrupted generation** — Stop writers and back up the entire `pinn_data/` directory, including `.generation/`. A `PUBLISHED` marker inside that directory means the requested splits were installed. Otherwise compare live splits with `.generation/old/` and restore missing or incomplete original splits from the backup. Preserve side files from the live directories and `.generation/new/`. Verify the recovered data before moving `.generation/` aside and retrying.
 
 <details>
 <summary><b>Click to expand full data generation & PINN training workflow</b></summary>
@@ -332,6 +321,7 @@ python scripts/train/train_pinn.py \
     --epochs 10 \
     --batch_size 512 \
     --lr 2e-4 \
+    --save_prefix my_run \
     --adaptive_weighting \
     --lbfgs_finetune
 
@@ -391,9 +381,9 @@ The checked-in figures are historical illustrations. The generator includes synt
 
 ## 🧪 Verification & Testing
 
-**Status:** The reviewed PR checks reported lint failures and a validation setup failure; test, typing and coverage results are unverified. See [engineering evidence](reports/FINAL_REPORT.md#engineering-evidence) and the [historical contributor quality baseline](docs/quality-baseline.md) for later observations on `main`.
+The session fixture creates 200 seed-42 trajectories in a temporary directory. Tests do not require a pre-existing `pinn_data/` directory or experimental CSVs.
 
-The repository maintains rigorous quality assurance across numerical convergence, energy conservation, physical parameter bounds, and regression integrity.
+Run `python -m scripts.eval.validate_against_experiments` for experimental comparison. Without `validation/*.csv` the command exits with code 2. CI runs synthetic harness tests and skips the comparison when no CSVs are present. A completed comparison does not establish accuracy.
 
 ```bash
 # Run the test suite with the CI coverage threshold
@@ -456,7 +446,7 @@ Ballistic-Simulation-Engine/
 │   ├── eval/                  # Speedup benchmarks, V50 calibration, and validation
 │   ├── train/                 # FCNN baseline and PINN training engines
 │   └── viz/                   # Publication figure generators and CLI inference tool
-├── tests/                     # Automated test files; current status unverified
+├── tests/                     # Automated tests and temporary dataset fixture
 ├── materials_config.json      # Configured material properties with citation records
 ├── pyproject.toml             # Standard PEP 517/518 build specification
 └── README.md                  # Project landing page & technical documentation

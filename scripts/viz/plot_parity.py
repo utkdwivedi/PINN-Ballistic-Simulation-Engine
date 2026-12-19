@@ -65,17 +65,14 @@ def main():
             all_preds.append(preds.cpu().numpy())
             all_trues.append(batch_y.numpy())
             
-    all_preds = np.vstack(all_preds)
-    all_trues = np.vstack(all_trues)
-    
     # Denormalize
-    preds_phys = ds.denormalize_targets(all_preds)
-    trues_phys = ds.denormalize_targets(all_trues)
+    preds_phys = ds.denormalize_targets(np.vstack(all_preds))
+    trues_phys = ds.denormalize_targets(np.vstack(all_trues))
     
     # Plotting
     target_names = ["Velocity (m/s)", "Stress (MPa)", "Temperature (K)", "Strain", "Damage"]
     
-    fig, axes = plt.subplots(2, 3, figsize=(15, 10))
+    _, axes = plt.subplots(2, 3, figsize=(15, 10))
     axes = axes.flatten()
     
     for i in range(5):

@@ -41,7 +41,7 @@ from ballistic.simulation import _plug_mass as _plug_mass_ri
 def _perforation_energy(
     t_plate_m: float,
     r_bullet_m: float,
-    tau_f_Pa: float,
+    tau_f_pa: float,
     shear_angle_deg: float = 6.0,
 ) -> float:
     """
@@ -54,9 +54,9 @@ def _perforation_energy(
     """
     alpha = math.radians(shear_angle_deg)
     r2 = r_bullet_m + t_plate_m * math.tan(alpha)
-    L_shear = t_plate_m / math.cos(alpha)
+    l_shear = t_plate_m / math.cos(alpha)
     perimeter_avg = math.pi * (r_bullet_m + r2)
-    return 0.5 * tau_f_Pa * perimeter_avg * L_shear * t_plate_m
+    return 0.5 * tau_f_pa * perimeter_avg * l_shear * t_plate_m
 
 
 # ===================================================================
@@ -71,8 +71,8 @@ class RechtIpsonResult:
     penetrated: bool            # True if V₀ > V₅₀
     momentum_factor: float      # a = m_p / (m_p + m_plug)
     plug_mass_kg: float         # Mass of the sheared plug
-    perforation_energy_J: float # Energy to perforate the plate
-    tau_f_MPa: float            # Shear failure stress used
+    perforation_energy_J: float # Energy to perforate the plate  # noqa: N815
+    tau_f_MPa: float            # Shear failure stress used  # noqa: N815
 
 
 def _estimate_tau_f(mat: dict) -> float:
@@ -91,23 +91,23 @@ def _estimate_tau_f(mat: dict) -> float:
     # Representative ballistic conditions for plug shearing
     eps = 0.3           # typical shear strain at plug boundary
     eps_dot = 1e4       # typical strain rate during perforation
-    T_avg = 0.5 * (T_ROOM + mat["T_melt"])  # average plug temperature
+    t_avg = 0.5 * (T_ROOM + mat["T_melt"])  # average plug temperature
 
     eps_dot_ref = mat.get("eps_dot_ref", 1.0)
-    T_room = mat.get("T_room", T_ROOM)
+    t_room = mat.get("T_room", T_ROOM)
 
     sigma_jc, _, _, _ = _jc_sigma_scalar(
-        eps, eps_dot, T_avg,
+        eps, eps_dot, t_avg,
         mat["A"], mat["B"], mat["n"], mat["C"], mat["m"],
-        mat["T_melt"], eps_dot_ref, T_room)
+        mat["T_melt"], eps_dot_ref, t_room)
 
     # Convert from normal stress to shear stress (von Mises)
-    tau_f_MPa = sigma_jc / math.sqrt(3.0)
-    return tau_f_MPa
+    tau_f_mpa = sigma_jc / math.sqrt(3.0)
+    return tau_f_mpa
 
 
 def recht_ipson(
-    V0_ms: float,
+    V0_ms: float,  # noqa: N803
     plate_thickness_mm: float,
     material_name: str = "RHA_steel",
     bullet_mass_g: float = 7.9,
@@ -115,7 +115,7 @@ def recht_ipson(
     obliquity_angle_deg: float = 0.0,
     *,
     shear_angle_deg: float = 6.0,
-    tau_f_override_MPa: float | None = None,
+    tau_f_override_MPa: float | None = None,  # noqa: N803
 ) -> RechtIpsonResult:
     """
     Recht-Ipson analytical residual velocity model.
@@ -165,10 +165,10 @@ def recht_ipson(
 
     # Shear failure stress
     if tau_f_override_MPa is not None:
-        tau_f_MPa = tau_f_override_MPa
+        tau_f_mpa = tau_f_override_MPa
     else:
-        tau_f_MPa = _estimate_tau_f(mat)
-    tau_f_Pa = tau_f_MPa * 1e6
+        tau_f_mpa = _estimate_tau_f(mat)
+    tau_f_pa = tau_f_mpa * 1e6
 
     # Plug mass (truncated cone)
     m_plug = _plug_mass_ri(r_m, t_eff, mat["rho"], shear_angle_deg)
@@ -177,25 +177,25 @@ def recht_ipson(
     a = m_p / (m_p + m_plug)
 
     # Perforation energy → V₅₀
-    E_perf = _perforation_energy(t_eff, r_m, tau_f_Pa, shear_angle_deg)
-    V50 = math.sqrt(2.0 * E_perf / m_p) if m_p > 0 else float("inf")
+    e_perf = _perforation_energy(t_eff, r_m, tau_f_pa, shear_angle_deg)
+    v50 = math.sqrt(2.0 * e_perf / m_p) if m_p > 0 else float("inf")
 
     # Residual velocity
-    if V0_ms > V50:
-        V_r = a * math.sqrt(V0_ms**2 - V50**2)
+    if V0_ms > v50:
+        v_r = a * math.sqrt(V0_ms**2 - v50**2)
         penetrated = True
     else:
-        V_r = 0.0
+        v_r = 0.0
         penetrated = False
 
     return RechtIpsonResult(
-        V50_ms=round(V50, 2),
-        residual_velocity_ms=round(V_r, 2),
+        V50_ms=round(v50, 2),
+        residual_velocity_ms=round(v_r, 2),
         penetrated=penetrated,
         momentum_factor=round(a, 4),
         plug_mass_kg=m_plug,
-        perforation_energy_J=round(E_perf, 2),
-        tau_f_MPa=round(tau_f_MPa, 1),
+        perforation_energy_J=round(e_perf, 2),
+        tau_f_MPa=round(tau_f_mpa, 1),
     )
 
 
@@ -204,8 +204,8 @@ def recht_ipson(
 # ===================================================================
 
 def lambert_jonas(
-    V0_ms: float,
-    V50_ms: float,
+    V0_ms: float,  # noqa: N803
+    V50_ms: float,  # noqa: N803
     m_p_kg: float,
     m_plug_kg: float,
     p: float = 2.0,
@@ -225,7 +225,8 @@ def lambert_jonas(
     if V0_ms <= V50_ms:
         return 0.0
     a = m_p_kg / (m_p_kg + m_plug_kg)
-    return a * (V0_ms**p - V50_ms**p) ** (1.0 / p)
+    residual: float = a * (V0_ms**p - V50_ms**p) ** (1.0 / p)
+    return residual
 
 
 # ===================================================================
@@ -235,8 +236,8 @@ def lambert_jonas(
 def validate_against_simulation(
     plate_thickness_mm: float = 10.0,
     material_name: str = "RHA_steel",
-    velocities_ms: list = None,
-    **kwargs,
+    velocities_ms: list | None = None,
+    **kwargs: float,
 ) -> list:
     """
     Run both Recht-Ipson (analytical) and simulation.py (numerical)
@@ -252,17 +253,17 @@ def validate_against_simulation(
         velocities_ms = [200, 400, 600, 800, 1000, 1200]
 
     results = []
-    for V in velocities_ms:
-        ri = recht_ipson(V, plate_thickness_mm, material_name, **kwargs)
+    for v in velocities_ms:
+        ri = recht_ipson(v, plate_thickness_mm, material_name, **kwargs)
         sim = simulate_ballistic_impact(
             plate_thickness_mm, material_name,
-            bullet_velocity_ms=V,
+            bullet_velocity_ms=v,
             bullet_mass_g=kwargs.get("bullet_mass_g", 7.9),
             bullet_diameter_mm=kwargs.get("bullet_diameter_mm", 7.62),
             obliquity_angle_deg=kwargs.get("obliquity_angle_deg", 0.0),
         )
         results.append({
-            "V0_ms": V,
+            "V0_ms": v,
             "RI_V_r": ri.residual_velocity_ms,
             "Sim_V_r": sim.residual_velocity_ms,
             "RI_V50": ri.V50_ms,

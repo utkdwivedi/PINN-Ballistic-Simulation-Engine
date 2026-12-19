@@ -93,7 +93,7 @@ def main():
     val_dir = "pinn_data/val"
 
     if not os.path.exists(train_dir):
-        print("Could not find 'pinn_data/train'. Run 'python data_gen.py' first!")
+        print("Could not find 'pinn_data/train'. Run 'python -m scripts.data.generate_data' first!")
         return
 
     train_ds = BallisticPINNDataset(train_dir, normalize=True)
@@ -111,6 +111,7 @@ def main():
         num_workers=0, pin_memory=(device.type == "cuda")
     )
 
+    model: nn.Module
     if args.arch == "hard_pinn":
         model = BallisticHardPINN(
             num_materials=NUM_MATERIALS, embedding_dim=EMBEDDING_DIM,
@@ -131,7 +132,7 @@ def main():
     total_params = sum(p.numel() for p in model.parameters())
     print(f"Architecture: {args.arch} | Model parameters: {total_params:,}")
 
-    history = {"train_loss": [], "val_loss": []}
+    history: dict[str, list[float]] = {"train_loss": [], "val_loss": []}
     best_val = float("inf")
     os.makedirs("models", exist_ok=True)
 
@@ -185,14 +186,11 @@ def main():
         if val_loss < best_val:
             best_val = val_loss
             torch.save(model.state_dict(), best_ckpt)
-            if prefix == "fcnn":
-                torch.save(model.state_dict(), "models/fcnn_best.pt")
 
     # Save final model
     torch.save(model.state_dict(), final_ckpt)
     if prefix == "fcnn":
         torch.save(model.state_dict(), "models/fcnn_baseline.pt")
-        torch.save(model.state_dict(), "models/fcnn_final.pt")
 
     # Save normalization metadata
     norm_meta = {

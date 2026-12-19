@@ -67,19 +67,19 @@ def generate_benchmark_trajectories(n_trajectories: int = 100, seed: int = 42) -
 
         # Latin hypercube / uniform parameter bounds
         t_plate_mm = rng.uniform(5.0, 50.0)
-        V0 = rng.uniform(250.0, 1400.0)
+        v0 = rng.uniform(250.0, 1400.0)
         obliquity_deg = rng.uniform(0.0, 45.0)
-        T_plate = rng.uniform(250.0, 360.0)
+        t_plate = rng.uniform(250.0, 360.0)
 
         t_m = t_plate_mm * 1e-3
         t_eff = t_m / math.cos(math.radians(obliquity_deg))
         n_steps = _compute_n_steps(t_eff)
 
         res = _integrate_trajectory(
-            V0, t_eff, D_BULLET_M, M_BULLET_KG,
+            v0, t_eff, D_BULLET_M, M_BULLET_KG,
             mat["A"], mat["B"], mat["n"], mat["C"], mat["m"],
             mat["T_melt"], mat["rho"], mat["Cp"],
-            T_plate, TAYLOR_QUINNEY_BETA,
+            t_plate, TAYLOR_QUINNEY_BETA,
             SHEAR_ZONE_WIDTH_RATIO,
             1.0, T_ROOM, n_steps,
             mat.get("cs_D", 1.0), mat.get("cs_q", 1.0),
@@ -92,28 +92,27 @@ def generate_benchmark_trajectories(n_trajectories: int = 100, seed: int = 42) -
             continue
 
         x_arr = res[1][:n_active]         # m
-        V_arr = res[2][:n_active]         # m/s
+        v_arr = res[2][:n_active]         # m/s
         sigma_arr = res[3][:n_active]     # MPa
-        T_arr = res[4][:n_active]         # K
+        t_arr = res[4][:n_active]         # K
         eps_arr = res[5][:n_active]       # -
-        edot_arr = res[6][:n_active]      # s^-1
-        D_arr = res[7][:n_active]         # -
+        d_arr = res[7][:n_active]         # -
 
         trajectories.append({
             "mat_name": mat_name,
             "mat_id": mat_keys.index(mat_name),
             "thickness_mm": t_plate_mm,
             "t_eff_m": t_eff,
-            "V0": V0,
+            "V0": v0,
             "obliquity_deg": obliquity_deg,
-            "T_plate": T_plate,
+            "T_plate": t_plate,
             "n_pts": n_active,
             "x_m": x_arr,
-            "V_ms": V_arr,
+            "V_ms": v_arr,
             "sigma_MPa": sigma_arr,
-            "T_K": T_arr,
+            "T_K": t_arr,
             "strain": eps_arr,
-            "damage": D_arr,
+            "damage": d_arr,
         })
 
     return trajectories
@@ -135,45 +134,45 @@ def audit_simulation_energy_conservation(trajectories: list) -> dict:
     total_collocation_steps = 0
 
     for traj in trajectories:
-        V0 = traj["V0"]
-        E_k0 = 0.5 * M_BULLET_KG * (V0 ** 2)
+        v0 = traj["V0"]
+        e_k0 = 0.5 * M_BULLET_KG * (v0 ** 2)
         x = traj["x_m"]
-        V = traj["V_ms"]
+        v = traj["V_ms"]
         sigma = traj["sigma_MPa"]
-        T = traj["T_K"]
+        t = traj["T_K"]
         eps = traj["strain"]
-        D = traj["damage"]
+        d = traj["damage"]
         t_eff = traj["t_eff_m"]
         n = traj["n_pts"]
 
         # Compute shear resisting force at each step:
         # F = tau * perimeter_eff * t_eff, where tau = (sigma_eff * 1e6) / sqrt(3)
-        tau_Pa = (sigma * 1e6) / SQRT3
+        tau_pa = (sigma * 1e6) / SQRT3
         d_eff = D_BULLET_M + 2.0 * x * tan_alpha
         perimeter = math.pi * d_eff
-        F_shear = tau_Pa * perimeter * t_eff
+        f_shear = tau_pa * perimeter * t_eff
 
         # Numerical integration of work: trapezoidal rule
         dx = np.diff(x)
-        F_mid = 0.5 * (F_shear[:-1] + F_shear[1:])
-        work_plastic = np.sum(F_mid * dx)
+        f_mid = 0.5 * (f_shear[:-1] + f_shear[1:])
+        work_plastic = np.sum(f_mid * dx)
 
-        V_final = V[-1]
-        delta_Ek = 0.5 * M_BULLET_KG * (V0 ** 2 - V_final ** 2)
+        v_final = v[-1]
+        delta_ek = 0.5 * M_BULLET_KG * (v0 ** 2 - v_final ** 2)
 
-        rel_err = abs(delta_Ek - work_plastic) / (E_k0 + 1e-12)
+        rel_err = abs(delta_ek - work_plastic) / (e_k0 + 1e-12)
         rel_energy_errors.append(float(rel_err))
 
         # Check monotonicity along trajectory
-        dV = np.diff(V)
-        dT = np.diff(T)
+        dv = np.diff(v)
+        dt = np.diff(t)
         deps = np.diff(eps)
-        dD = np.diff(D)
+        dd = np.diff(d)
 
-        monotonicity_violations["velocity_accel"] += int(np.sum(dV > 1e-4))
-        monotonicity_violations["temperature_cooling"] += int(np.sum(dT < -1e-4))
+        monotonicity_violations["velocity_accel"] += int(np.sum(dv > 1e-4))
+        monotonicity_violations["temperature_cooling"] += int(np.sum(dt < -1e-4))
         monotonicity_violations["negative_strain_inc"] += int(np.sum(deps < -1e-4))
-        monotonicity_violations["damage_healing"] += int(np.sum(dD < -1e-4))
+        monotonicity_violations["damage_healing"] += int(np.sum(dd < -1e-4))
 
         total_collocation_steps += (n - 1)
 
@@ -210,8 +209,8 @@ def audit_hard_pinn_boundary_conditions(model: torch.nn.Module, n_samples: int =
     log10_v0 = x[:, 1:2] * 1.778 + 1.699
     expected_v0_norm = torch.pow(10.0, log10_v0) / 3000.0
 
-    T_plate_phys = x[:, 4:5] * 300.0 + 200.0
-    expected_t_norm = (T_plate_phys - 200.0) / 2300.0
+    t_plate_phys = x[:, 4:5] * 300.0 + 200.0
+    expected_t_norm = (t_plate_phys - 200.0) / 2300.0
 
     diff_v = torch.abs(pred[:, 0:1] - expected_v0_norm).numpy()
     diff_t = torch.abs(pred[:, 2:3] - expected_t_norm).numpy()
@@ -279,20 +278,20 @@ def audit_neural_monotonicity(model: torch.nn.Module, trajectories: list) -> dic
         with torch.no_grad():
             preds = model(tensor_x).numpy()
 
-        V_pred = preds[:, 0]
-        T_pred = preds[:, 2]
+        v_pred = preds[:, 0]
+        t_pred = preds[:, 2]
         strain_pred = preds[:, 3]
         damage_pred = preds[:, 4]
 
-        dV = np.diff(V_pred)
-        dT = np.diff(T_pred)
+        dv = np.diff(v_pred)
+        dt = np.diff(t_pred)
         deps = np.diff(strain_pred)
-        dD = np.diff(damage_pred)
+        dd = np.diff(damage_pred)
 
-        vel_violations += int(np.sum(dV > 1e-4))
-        temp_violations += int(np.sum(dT < -1e-4))
+        vel_violations += int(np.sum(dv > 1e-4))
+        temp_violations += int(np.sum(dt < -1e-4))
         strain_violations += int(np.sum(deps < -1e-4))
-        damage_violations += int(np.sum(dD < -1e-4))
+        damage_violations += int(np.sum(dd < -1e-4))
 
         total_eval_steps += (n - 1)
 

@@ -17,11 +17,17 @@ Fixes applied:
 import argparse
 import csv
 import datetime
+import hashlib
+import io
 import json
+import logging
+import math
 import os
+from pathlib import Path
 
 import torch
 from torch import nn, optim
+from torch.utils.checkpoint import checkpoint
 from torch.utils.data import DataLoader
 
 from ballistic.dataloader import (
@@ -128,51 +134,70 @@ class BallisticPINN(nn.Module):
 # Physics loss computation (returns loss and component magnitudes)
 # -------------------------------------------------------------------
 
-def compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device):
-    V_norm = preds_norm[:, 0:1]
+def compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device, *, model=None):
+    """Pass the producing model for training-mode BallisticPINN batches."""
+    v_norm = preds_norm[:, 0:1]
     sigma_norm = preds_norm[:, 1:2]
-    T_norm = preds_norm[:, 2:3]
+    t_norm = preds_norm[:, 2:3]
     eps_norm = preds_norm[:, 3:4]
     damage_norm = preds_norm[:, 4:5]
 
     # Denormalise to physical units
-    V = denorm_target(V_norm, "V_ms")
+    v = denorm_target(v_norm, "V_ms")
     sigma = denorm_target(sigma_norm, "sigma_MPa")
-    T = denorm_target(T_norm, "T_K")
+    t = denorm_target(t_norm, "T_K")
     eps = denorm_target(eps_norm, "strain")
     damage = denorm_target(damage_norm, "damage")
 
     # x_mm → x_m for momentum residual (input column 5 is normalised mm range)
     x_m = batch_x[:, 5:6] * 0.1  # [0, 1] → [0, 0.1] m
 
-    # Spatial derivatives via autograd
-    ones = torch.ones_like(V)
-    dV_dx = torch.autograd.grad(V, x_mm, grad_outputs=ones, create_graph=True)[0]
-    dT_dx = torch.autograd.grad(T, x_mm, grad_outputs=ones, create_graph=True)[0]
-    deps_dx = torch.autograd.grad(eps, x_mm, grad_outputs=ones, create_graph=True)[0]
+    def spatial_grad(values):
+        if isinstance(model, BallisticPINN) and model.training:
+            # BatchNorm couples rows. Vectorize independent reverse passes on
+            # the original graph, keeping only d values[i] / d x[i].
+            def diagonal(block, start):
+                def reverse(seed):
+                    return torch.autograd.grad(block, x_mm, seed, create_graph=True)[0]
+
+                seeds = torch.eye(len(block), device=block.device, dtype=block.dtype)
+                grads = torch.vmap(reverse)(seeds.unsqueeze(-1))
+                return grads[:, start:start + len(block), 0].diagonal().clone().unsqueeze(1)
+
+            # Bound simultaneous reverse passes and recompute them on backward.
+            chunk = min(32, max(1, 2048 // len(values)))
+            return torch.cat([
+                checkpoint(diagonal, values[i:i + chunk], i, use_reentrant=False, preserve_rng_state=False)
+                for i in range(0, len(values), chunk)
+            ])
+        return torch.autograd.grad(values, x_mm, torch.ones_like(values), create_graph=True)[0]
+
+    dv_dx = spatial_grad(v)
+    dt_dx = spatial_grad(t)
+    deps_dx = spatial_grad(eps)
     # Convert derivative units: per‑norm‑x → per‑metre (scale = 10)
     scale = 10.0
-    dV_dx = dV_dx * scale
-    dT_dx = dT_dx * scale
+    dv_dx = dv_dx * scale
+    dt_dx = dt_dx * scale
     deps_dx = deps_dx * scale
 
     # Material property lookup (per sample)
     mat_ids = batch_x[:, 3].long()
-    A = mat_tensors["A"][mat_ids].unsqueeze(1)
-    B = mat_tensors["B"][mat_ids].unsqueeze(1)
+    jc_a = mat_tensors["A"][mat_ids].unsqueeze(1)
+    jc_b = mat_tensors["B"][mat_ids].unsqueeze(1)
     n = mat_tensors["n"][mat_ids].unsqueeze(1)
-    C = mat_tensors["C"][mat_ids].unsqueeze(1)
+    jc_c = mat_tensors["C"][mat_ids].unsqueeze(1)
     m = mat_tensors["m"][mat_ids].unsqueeze(1)
-    Tmelt = mat_tensors["T_melt"][mat_ids].unsqueeze(1)
+    t_melt = mat_tensors["T_melt"][mat_ids].unsqueeze(1)
     rho = mat_tensors["rho"][mat_ids].unsqueeze(1)
-    Cp = mat_tensors["Cp"][mat_ids].unsqueeze(1)
+    cp = mat_tensors["Cp"][mat_ids].unsqueeze(1)
 
     # Strain rate from velocity (effective stress target → V)
-    eps_dot = V / (SHEAR_ZONE_WIDTH_RATIO * D_BULLET_M * SQRT3)
+    eps_dot = v / (SHEAR_ZONE_WIDTH_RATIO * D_BULLET_M * SQRT3)
 
     # JC constitutive residual (compare to sigma_JC·(1‑D))
     res_jc = jc_constitutive_residual_torch(
-        sigma, eps, eps_dot, T, damage, A, B, n, C, m, Tmelt
+        sigma, eps, eps_dot, t, damage, jc_a, jc_b, n, jc_c, m, t_melt
     )
 
     # Plate thickness per sample (input column 0)
@@ -181,7 +206,7 @@ def compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device):
 
     # Momentum residual
     res_mom = momentum_residual_torch(
-        x_m, V, dV_dx, sigma, damage,
+        x_m, v, dv_dx, sigma, damage,
         D_BULLET_M, t_plate_m, M_BULLET_KG
     )
 
@@ -190,7 +215,7 @@ def compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device):
 
     # Energy residual
     res_energy = energy_residual_torch(
-        dT_dx, sigma, damage, deps_dx, rho, Cp
+        dt_dx, sigma, damage, deps_dx, rho, cp
     )
 
     # Non‑dimensionalise each term
@@ -249,6 +274,7 @@ def main():
     val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, pin_memory=device.type == "cuda")
 
     # Model selection
+    model: nn.Module
     if args.arch == "hard_pinn":
         model = BallisticHardPINN(num_materials=NUM_MATERIALS, embedding_dim=EMBEDDING_DIM, hidden_dim=HIDDEN_DIM, n_blocks=3).to(device)
     elif args.arch == "resmlp":
@@ -261,8 +287,8 @@ def main():
         try:
             model.load_state_dict(torch.load(args.warmstart, map_location=device))
             print(f"Loaded pretrained weights from {args.warmstart}")
-        except Exception as e:
-            print(f"Warm‑start failed ({e}) – initializing from scratch.")
+        except Exception:
+            logging.getLogger(__name__).exception("Warm‑start failed for %s", args.warmstart)
 
     optimizer = optim.Adam(model.parameters(), lr=args.lr)
     criterion = nn.MSELoss()
@@ -285,131 +311,147 @@ def main():
     os.makedirs(log_dir, exist_ok=True)
     timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     csv_path = os.path.join(log_dir, f"training_{args.arch}_{timestamp}.csv")
-    csv_file = open(csv_path, "w", newline="")
-    csv_writer = csv.writer(csv_file)
-    csv_writer.writerow(["epoch", "data_loss", "phys_loss", "total_loss", "lr", "grad_norm", "val_mse"])
+    with open(csv_path, "w", newline="") as csv_file:
+        csv_writer = csv.writer(csv_file)
+        csv_writer.writerow(["epoch", "data_loss", "phys_loss", "total_loss", "lr", "grad_norm", "val_mse",
+                             "grad_norm_pre_clip"])
 
-    best_val = float("inf")
-    os.makedirs("models", exist_ok=True)
+        best_val = float("inf")
+        best_digest = None
+        os.makedirs("models", exist_ok=True)
 
-    for epoch in range(args.epochs):
-        model.train()
-        epoch_data = epoch_phys = epoch_total = epoch_grad_norm = 0.0
-        for batch_x, batch_y in train_loader:
-            batch_x, batch_y = batch_x.to(device), batch_y.to(device)
-            optimizer.zero_grad()
+        @torch.no_grad()
+        def validation_mse():
+            model.eval()
+            total = 0.0
+            for inputs, targets in val_loader:
+                inputs, targets = inputs.to(device), targets.to(device)
+                total += criterion(model(inputs), targets).item() * inputs.size(0)
+            return total / len(val_ds)
 
-            # Autograd on x_mm (column 5)
-            x_mm = batch_x[:, 5:6].clone().detach().requires_grad_(True)
-            batch_x_adj = torch.cat([batch_x[:, :5], x_mm], dim=1)
-            preds_norm = model(batch_x_adj)
-
-            loss_data = criterion(preds_norm, batch_y)
-            loss_phys, comps = compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device)
-
-            # Simple adaptive weighting (balance scales)
-            if args.adaptive_weighting:
-                scale = loss_phys.item() / (loss_data.item() + 1e-12)
-                scale = max(0.1, min(scale, 10.0))
-                lambda_data = scale
-            else:
-                lambda_data = 1.0
-
-            loss_total = lambda_data * loss_data + loss_phys
-            loss_total.backward()
-
-            # Gradient clipping
-            nn.utils.clip_grad_norm_(model.parameters(), GRAD_CLIP)
-
-            # Record gradient norm (L2 across all parameters)
-            total_norm = 0.0
-            for p in model.parameters():
-                if p.grad is not None:
-                    total_norm += p.grad.norm(2).item() ** 2
-            epoch_grad_norm += (total_norm ** 0.5) * batch_x.size(0)
-
-            optimizer.step()
-
-            n = batch_x.size(0)
-            epoch_data += loss_data.item() * n
-            epoch_phys += loss_phys.item() * n
-            epoch_total += loss_total.item() * n
-
-        # End‑of‑epoch statistics
-        N = len(train_ds)
-        epoch_data /= N
-        epoch_phys /= N
-        epoch_total /= N
-        epoch_grad_norm /= N
-        scheduler.step()
-
-        # Validation (data MSE only)
-        model.eval()
-        val_loss = 0.0
-        with torch.no_grad():
-            for batch_x, batch_y in val_loader:
+        for epoch in range(args.epochs):
+            model.train()
+            epoch_data = epoch_phys = epoch_total = epoch_grad_norm = 0.0
+            epoch_grad_norm_pre_clip = 0.0
+            for batch_x, batch_y in train_loader:
                 batch_x, batch_y = batch_x.to(device), batch_y.to(device)
-                val_pred = model(batch_x)
-                val_loss += criterion(val_pred, batch_y).item() * batch_x.size(0)
-        val_loss /= len(val_ds)
+                optimizer.zero_grad()
 
-        # Log epoch metrics
-        csv_writer.writerow([
-            epoch + 1,
-            f"{epoch_data:.6f}",
-            f"{epoch_phys:.6f}",
-            f"{epoch_total:.6f}",
-            f"{optimizer.param_groups[0]['lr']:.6e}",
-            f"{epoch_grad_norm:.6f}",
-            f"{val_loss:.6f}"
-        ])
-        csv_file.flush()
+                # Autograd on x_mm (column 5)
+                x_mm = batch_x[:, 5:6].clone().detach().requires_grad_(True)
+                batch_x_adj = torch.cat([batch_x[:, :5], x_mm], dim=1)
+                preds_norm = model(batch_x_adj)
 
-        print(f"Epoch {epoch+1:02d}/{args.epochs:02d} | Data {epoch_data:.6f} | Phys {epoch_phys:.6f} | Total {epoch_total:.6f} | Val {val_loss:.6f} | GradNorm {epoch_grad_norm:.3f}")
+                loss_data = criterion(preds_norm, batch_y)
+                loss_phys, _ = compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device, model=model)
 
-        # Checkpointing
-        prefix = args.save_prefix if args.save_prefix else args.arch
-        ckpt_best = f"models/{prefix}_best.pt"
-        ckpt_final = f"models/{prefix}_final.pt"
-        meta_path = f"models/{prefix}_meta.json"
-        if val_loss < best_val:
-            best_val = val_loss
-            torch.save(model.state_dict(), ckpt_best)
-            if prefix == "pinn":
-                torch.save(model.state_dict(), "models/pinn_best.pt")
+                # Simple adaptive weighting (balance scales)
+                if args.adaptive_weighting:
+                    scale = loss_phys.item() / (loss_data.item() + 1e-12)
+                    scale = max(0.1, min(scale, 10.0))
+                    lambda_data = scale
+                else:
+                    lambda_data = 1.0
 
+                loss_total = lambda_data * loss_data + loss_phys
+                loss_total.backward()
+
+                # Clipping returns the original global L2 norm. Both epoch means
+                # weight each batch by its sample count.
+                pre_clip = nn.utils.clip_grad_norm_(model.parameters(), GRAD_CLIP)
+                epoch_grad_norm_pre_clip += pre_clip.item() * batch_x.size(0)
+
+                # Preserve the existing post-clipping grad_norm column.
+                total_norm = 0.0
+                for p in model.parameters():
+                    if p.grad is not None:
+                        total_norm += p.grad.norm(2).item() ** 2
+                epoch_grad_norm += (total_norm ** 0.5) * batch_x.size(0)
+
+                optimizer.step()
+
+                n = batch_x.size(0)
+                epoch_data += loss_data.item() * n
+                epoch_phys += loss_phys.item() * n
+                epoch_total += loss_total.item() * n
+
+            # End‑of‑epoch statistics
+            sample_count = len(train_ds)
+            epoch_data /= sample_count
+            epoch_phys /= sample_count
+            epoch_total /= sample_count
+            epoch_grad_norm /= sample_count
+            epoch_grad_norm_pre_clip /= sample_count
+            scheduler.step()
+
+            # Validation (data MSE only)
+            val_loss = validation_mse()
+
+            # Log epoch metrics
+            csv_writer.writerow([
+                epoch + 1,
+                f"{epoch_data:.6f}",
+                f"{epoch_phys:.6f}",
+                f"{epoch_total:.6f}",
+                f"{optimizer.param_groups[0]['lr']:.6e}",
+                f"{epoch_grad_norm:.6f}",
+                f"{val_loss:.6f}",
+                f"{epoch_grad_norm_pre_clip:.9g}",
+            ])
+            csv_file.flush()
+
+            print(f"Epoch {epoch+1:02d}/{args.epochs:02d} | Data {epoch_data:.6f} | Phys {epoch_phys:.6f} | Total {epoch_total:.6f} | Val {val_loss:.6f} | GradNorm pre {epoch_grad_norm_pre_clip:.6g} post {epoch_grad_norm:.3f}")
+
+            # Checkpointing
+            prefix = args.save_prefix if args.save_prefix else args.arch
+            ckpt_best = f"models/{prefix}_best.pt"
+            ckpt_final = f"models/{prefix}_final.pt"
+            meta_path = f"models/{prefix}_meta.json"
+            if math.isfinite(val_loss) and val_loss < best_val:
+                best_val = val_loss
+                torch.save(model.state_dict(), ckpt_best)
+                if args.lbfgs_finetune:
+                    best_digest = hashlib.sha256(Path(ckpt_best).read_bytes()).digest()
     # Save final checkpoint
     torch.save(model.state_dict(), ckpt_final)
-    if prefix == "pinn":
-        torch.save(model.state_dict(), "models/pinn_final.pt")
 
     # Optional L‑BFGS fine‑tuning
-    if args.lbfgs_finetune:
-        print("\nStarting L‑BFGS fine‑tuning (5 iterations)…")
-        if os.path.exists(ckpt_best):
-            model.load_state_dict(torch.load(ckpt_best, map_location=device))
-        else:
-            print("Best checkpoint not found – skipping L‑BFGS.")
+    lbfgs_status = "disabled"
+    lbfgs_val_mse = None
+    if args.lbfgs_finetune and (best_digest is None or not Path(ckpt_best).is_file()):
+        lbfgs_status = "skipped"
+        print("No best checkpoint from this run – skipping L‑BFGS.")
+    elif args.lbfgs_finetune:
+        # Verify and load the same bytes, even if another run reuses the prefix.
+        checkpoint = Path(ckpt_best).read_bytes()
+        if hashlib.sha256(checkpoint).digest() != best_digest:
+            raise RuntimeError(f"Best checkpoint changed or corrupted: {ckpt_best}")
+        model.load_state_dict(torch.load(io.BytesIO(checkpoint), map_location=device, weights_only=True))
+        print("\nStarting L‑BFGS fine‑tuning (up to 3 batches, max_iter=5)…")
         lbfgs_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True)
         optimizer_lbfgs = optim.LBFGS(model.parameters(), max_iter=5, line_search_fn="strong_wolfe")
         for i, (batch_x, batch_y) in enumerate(lbfgs_loader):
             if i >= 3:
                 break
             batch_x, batch_y = batch_x.to(device), batch_y.to(device)
-            def closure():
+            def closure(batch_x=batch_x, batch_y=batch_y):
                 optimizer_lbfgs.zero_grad()
                 x_mm = batch_x[:, 5:6].clone().detach().requires_grad_(True)
                 batch_x_adj = torch.cat([batch_x[:, :5], x_mm], dim=1)
                 preds_norm = model(batch_x_adj)
                 loss_data = criterion(preds_norm, batch_y)
-                loss_phys, _ = compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device)
+                loss_phys, _ = compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device, model=model)
                 loss = loss_data + loss_phys
                 loss.backward()
                 return loss
             optimizer_lbfgs.step(closure)
+        lbfgs_val_mse = validation_mse()
+        if not math.isfinite(lbfgs_val_mse) or not all(torch.isfinite(p).all() for p in model.parameters()):
+            raise RuntimeError("Refusing to save nonfinite L-BFGS result")
         ckpt_lbfgs = f"models/{prefix}_lbfgs.pt"
         torch.save(model.state_dict(), ckpt_lbfgs)
-        print(f"L‑BFGS fine‑tuned checkpoint saved to {ckpt_lbfgs}")
+        lbfgs_status = "completed"
+        print(f"L‑BFGS Val MSE: {lbfgs_val_mse:.6f} | Saved: {ckpt_lbfgs}")
 
     # Save training meta‑data JSON
     meta = {
@@ -425,16 +467,18 @@ def main():
         "n_layers": N_LAYERS if args.arch == "fcnn" else None,
         "n_blocks": 3 if args.arch != "fcnn" else None,
         "num_materials": NUM_MATERIALS,
-        "best_val_mse": best_val,
+        "best_val_mse": best_val if math.isfinite(best_val) else None,
         "adaptive_weighting": args.adaptive_weighting,
         "lbfgs_finetune": args.lbfgs_finetune,
+        "lbfgs_status": lbfgs_status,
+        "lbfgs_val_mse": lbfgs_val_mse,
     }
     with open(meta_path, "w") as f:
         json.dump(meta, f, indent=2)
 
-    csv_file.close()
     print(f"\nTraining finished – log written to {csv_path}\nBest Val MSE: {best_val:.6f}")
-    print(f"Saved: {ckpt_best}, {ckpt_final}, {meta_path}")
+    saved_best = f"{ckpt_best}, " if lbfgs_status != "skipped" and math.isfinite(best_val) else ""
+    print(f"Saved: {saved_best}{ckpt_final}, {meta_path}")
 
 if __name__ == "__main__":
     main()

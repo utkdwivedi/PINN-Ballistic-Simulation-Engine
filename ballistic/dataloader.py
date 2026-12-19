@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import glob
 import os
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -30,6 +31,13 @@ except ImportError:
     HAS_TORCH = False
 
 import pandas as pd
+
+if TYPE_CHECKING or HAS_TORCH:
+    from torch.utils.data import Dataset
+
+    _Dataset = Dataset[tuple[torch.Tensor, torch.Tensor]]
+else:
+    _Dataset = object
 
 # Input columns (boundary conditions + collocation coordinate)
 INPUT_COLS = [
@@ -68,20 +76,23 @@ TARGET_RANGES = {
 
 def _log_safe(arr: np.ndarray) -> np.ndarray:
     """log10 with floor at 1.0 to avoid log(0)."""
-    return np.log10(np.maximum(arr, 1.0))
+    result: np.ndarray = np.log10(np.maximum(arr, 1.0))
+    return result
 
 
 def _normalize(arr: np.ndarray, lo: float, hi: float) -> np.ndarray:
     """Min-max normalization to [0, 1]."""
-    return (arr - lo) / (hi - lo + 1e-12)
+    result: np.ndarray = (arr - lo) / (hi - lo + 1e-12)
+    return result
 
 
 def _denormalize(arr: np.ndarray, lo: float, hi: float) -> np.ndarray:
     """Inverse of _normalize."""
-    return arr * (hi - lo) + lo
+    result: np.ndarray = arr * (hi - lo) + lo
+    return result
 
 
-class BallisticPINNDataset:
+class BallisticPINNDataset(_Dataset):
     """
     PyTorch-compatible Dataset that reads parquet shards from disk.
 
@@ -101,7 +112,7 @@ class BallisticPINNDataset:
         self.normalize = normalize
 
         # --- Extract raw arrays ---
-        self.raw_inputs = self.df[INPUT_COLS].values.astype(np.float32).copy()
+        self.raw_inputs: np.ndarray = self.df[INPUT_COLS].values.astype(np.float32).copy()
         self.raw_targets = self.df[TARGET_COLS].values.astype(np.float32).copy()
 
         self.inputs = self.raw_inputs.copy()
@@ -151,7 +162,7 @@ class BallisticPINNDataset:
             return torch.from_numpy(x), torch.from_numpy(y)
         return x, y
 
-    def get_physical_inputs(self, idx=None) -> np.ndarray:
+    def get_physical_inputs(self, idx: int | slice | np.ndarray | list[int] | None = None) -> np.ndarray:
         """Return un-normalized, un-logged inputs in original physical units."""
         if idx is not None:
             return self.raw_inputs[idx]
@@ -165,7 +176,7 @@ class BallisticPINNDataset:
         if not self.normalize:
             return normalized_targets
         
-        phys = normalized_targets.copy()
+        phys: np.ndarray = normalized_targets.copy()
         for j, col in enumerate(TARGET_COLS):
             lo, hi = TARGET_RANGES[col]
             phys[:, j] = _denormalize(phys[:, j], lo, hi)
@@ -214,7 +225,7 @@ if __name__ == "__main__":
 
     if HAS_TORCH:
         ds = BallisticPINNDataset(os.path.join("pinn_data", "train"))
-        loader: torch.utils.data.DataLoader = torch.utils.data.DataLoader(ds, batch_size=64, shuffle=True)  # type: ignore[arg-type]
+        loader: torch.utils.data.DataLoader = torch.utils.data.DataLoader(ds, batch_size=64, shuffle=True)
         bx, by = next(iter(loader))
         print(f"\n  DataLoader batch: x={bx.shape}, y={by.shape}")
         print(f"  x dtype: {bx.dtype}, device: {bx.device}")

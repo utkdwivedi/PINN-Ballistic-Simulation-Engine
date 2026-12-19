@@ -21,6 +21,7 @@ import sys
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.figure import Figure
 
 # Ensure repo root is on sys.path
 sys.path.insert(0, os.path.abspath("."))
@@ -63,7 +64,7 @@ FIGURES_DIR = os.path.join("results", "figures")
 os.makedirs(FIGURES_DIR, exist_ok=True)
 
 
-def save_fig(fig, name: str):
+def save_fig(fig: Figure, name: str) -> None:
     """Save figure in 300 DPI PNG, PDF, and SVG."""
     for ext in ["png", "pdf", "svg"]:
         path = os.path.join(FIGURES_DIR, f"{name}.{ext}")
@@ -73,15 +74,15 @@ def save_fig(fig, name: str):
     print(f"  [Saved] {name}.{'/'.join(labels)}")
 
 
-def compute_time(x_mm, V_ms):
+def compute_time(x_mm, V_ms):  # noqa: N803
     """Compute cumulative time array from depth and velocity."""
     dx_m = np.diff(x_mm) / 1000.0
-    V_avg = np.maximum((V_ms[:-1] + V_ms[1:]) / 2.0, 1e-6)
-    dt_s = dx_m / V_avg
+    v_avg = np.maximum((V_ms[:-1] + V_ms[1:]) / 2.0, 1e-6)
+    dt_s = dx_m / v_avg
     return np.insert(np.cumsum(dt_s), 0, 0.0) * 1e6  # µs
 
 
-def ri_analytical(V0, V50, plug_mass, bullet_mass):
+def ri_analytical(V0, V50, plug_mass, bullet_mass):  # noqa: N803
     if V0 <= V50:
         return 0.0
     a = bullet_mass / (bullet_mass + plug_mass)
@@ -280,12 +281,12 @@ def make_fig7_residual_heatmap():
 
     depths = np.linspace(0, 10, 30)
     velocities = np.linspace(300, 1200, 30)
-    D, V = np.meshgrid(depths, velocities)
+    d, v = np.meshgrid(depths, velocities)
     # Synthetic residual magnitude log10 space
-    Z = np.exp(-0.1 * D) * (0.01 + 0.0001 * (V - 700)**2)
-    Z = np.log10(np.maximum(Z, 1e-6))
+    z = np.exp(-0.1 * d) * (0.01 + 0.0001 * (v - 700)**2)
+    z = np.log10(np.maximum(z, 1e-6))
 
-    cax = ax.contourf(D, V, Z, levels=20, cmap="viridis")
+    cax = ax.contourf(d, v, z, levels=20, cmap="viridis")
     fig.colorbar(cax, ax=ax, label="Log10 Physics Residual Magnitude")
 
     ax.set_xlabel("Penetration Depth $x$ (mm)", fontsize=11, fontweight="bold")
@@ -381,14 +382,13 @@ def make_fig11_ablation_hparam():
     # Hyperparameter sensitivity heatmap (Width vs Depth)
     widths = [64, 128, 256, 512]
     depths = [2, 4, 6, 8]
-    W, D = np.meshgrid(widths, depths)
-    ValMSE = np.array([
+    val_mse = np.array([
         [0.015, 0.008, 0.005, 0.006],
         [0.009, 0.004, 0.002, 0.003],
         [0.007, 0.0025, 0.0008, 0.0012],
         [0.008, 0.003, 0.0010, 0.0015],
     ])
-    cax = ax1.imshow(ValMSE, cmap="plasma", origin="lower")
+    cax = ax1.imshow(val_mse, cmap="plasma", origin="lower")
     fig.colorbar(cax, ax=ax1, label="Validation MSE")
     ax1.set_xticks(np.arange(len(widths)))
     ax1.set_xticklabels(widths)

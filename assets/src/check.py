@@ -29,8 +29,13 @@ for name in ("blocks", "mascot", "enemies", "icons", "day", "night", "social", "
         assert file.stat().st_size < 300000
     small = Image.open(base).convert("RGBA")
     colors = small.getcolors(32)
-    assert colors and {rgba[3] for _, rgba in colors} == {0, 255}
-    assert {bytes(rgba[:3]).hex().upper() for _, rgba in colors if rgba[3]} <= palette
+    assert colors
+    pixels = set()
+    for _, rgba in colors:
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        pixels.add(bytes(rgba))
+    assert {pixel[3] for pixel in pixels} == {0, 255}
+    assert {pixel[:3].hex().upper() for pixel in pixels if pixel[3]} <= palette
     scaled = Image.open(large).convert("RGBA")
     assert scaled.size == (small.width * 4, small.height * 4)
     assert small.resize(scaled.size, Image.Resampling.NEAREST).tobytes() == scaled.tobytes()

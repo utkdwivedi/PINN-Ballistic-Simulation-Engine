@@ -213,7 +213,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.grid:
         grid = Image.open(args.grid).convert("RGBA")
-        if any(alpha not in (0, 255) for _, alpha in grid.getchannel("A").getcolors()):
+        if set(grid.getchannel("A").tobytes()) - {0, 255}:
             parser.error("Use a hard-edged grid with binary alpha")
         save(
             args.grid.stem, grid.width, grid.height, escape(args.grid.stem), paths(grid), grid.width

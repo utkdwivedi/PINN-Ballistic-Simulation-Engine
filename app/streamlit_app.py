@@ -1,11 +1,16 @@
 # APP – Streamlit Demo App
 
 # app/streamlit_app.py
+import sys
+from pathlib import Path
+
 import numpy as np
 import streamlit as st
 import torch
 
-from ballistic.dataloader import INPUT_COLS
+# Streamlit can put only the app directory on the import path.
+if __name__ == "__main__" and str(Path(__file__).resolve().parents[1]) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 # load the PINN model (adjust path as needed)
 from ballistic.models.architecture import BallisticHardPINN
@@ -13,6 +18,7 @@ from ballistic.physics.johnson_cook import MATERIALS
 
 # simulator import
 from ballistic.simulation import simulate_trajectory
+from scripts.viz.infer import denormalize_output, prepare_input
 
 
 # Helper to generate a trajectory using the PINN
@@ -24,26 +30,16 @@ def pinn_velocity_through_depth(
     num_points: int = 200,
     checkpoint: str = "models/hardpinn.pt",
 ) -> tuple[np.ndarray, np.ndarray]:
-    # build a simple dataset for the desired trajectory points
     depth = np.linspace(0, thickness, num_points)
-    inp: dict[str, float | np.ndarray] = {
-        "thickness_mm": thickness,
-        "velocity_ms": velocity,
-        "obliquity_deg": 0.0,
-        "material_id": 0,
-        "plate_temperature_K": 298.0,
-        "x_mm": depth,
-    }
-    inp_arr: np.ndarray = np.column_stack(
-        [inp[k] for k in INPUT_COLS]
-    )
-    tensor = torch.from_numpy(inp_arr.astype("float32"))
+    tensor = torch.cat([
+        prepare_input(thickness, velocity, 0.0, material, 298.0, float(x)) for x in depth
+    ])
     model = BallisticHardPINN()
     model.load_state_dict(torch.load(checkpoint, map_location="cpu"))
     model.eval()
     with torch.no_grad():
         out = model(tensor)
-    v_pred = out[:, 0].numpy()  # V_ms
+    v_pred = np.array([denormalize_output(row)["V_ms"] for row in out.numpy()])
     return depth, v_pred
 
 st.title("Ballistic Penetration Demo – Simulator vs. PINN")

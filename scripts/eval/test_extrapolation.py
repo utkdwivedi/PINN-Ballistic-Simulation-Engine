@@ -47,7 +47,7 @@ from scripts.train.train_pinn import (
 )
 
 
-def evaluate_trajectory_on_model(model, V0, h_mm, theta, mat_name, T_plate, mat_tensors, device):
+def evaluate_trajectory_on_model(model, V0, h_mm, theta, mat_name, T_plate, mat_tensors, device):  # noqa: N803
     """
     Run numerical simulation for a parameter point, sample collocation depths,
     query neural surrogate, and compute parity errors and physics residuals.

@@ -50,12 +50,12 @@ def jc_constitutive_residual_np(
     sigma_pred: np.ndarray,
     epsilon: np.ndarray,
     epsilon_dot: np.ndarray,
-    T: np.ndarray,
+    T: np.ndarray,  # noqa: N803
     damage: np.ndarray,
-    A: float, B: float, n: float, C: float, m: float,
-    T_melt: float,
+    A: float, B: float, n: float, C: float, m: float,  # noqa: N803
+    T_melt: float,  # noqa: N803
     epsilon_dot_ref: float = 1.0,
-    T_room: float = T_ROOM,
+    T_room: float = T_ROOM,  # noqa: N803
 ) -> np.ndarray:
     """
     JC constitutive residual (NumPy).
@@ -114,14 +114,14 @@ def jc_constitutive_residual_torch(
                     # sigma is the EFFECTIVE stress σ_eff = σ_raw · (1 - D).
     epsilon: Tensor,  # torch.Tensor — strain (from input or predicted)
     epsilon_dot: Tensor,  # torch.Tensor — strain rate
-    T: Tensor,  # torch.Tensor — temperature (K)
+    T: Tensor,  # torch.Tensor — temperature (K)  # noqa: N803
     damage: Tensor,  # torch.Tensor — damage [0, 1].
                     # The simulator stores RAW JC stress; the PINN predicts σ_eff.
                     # We compare sigma_pred against σ_JC · (1 - D).
-    A: float | Tensor, B: float | Tensor, n: float | Tensor, C: float | Tensor, m: float | Tensor,
-    T_melt: float | Tensor,
+    A: float | Tensor, B: float | Tensor, n: float | Tensor, C: float | Tensor, m: float | Tensor,  # noqa: N803
+    T_melt: float | Tensor,  # noqa: N803
     epsilon_dot_ref: float = 1.0,
-    T_room: float = T_ROOM,
+    T_room: float = T_ROOM,  # noqa: N803
 ) -> Tensor:
     """
     JC constitutive residual (PyTorch, differentiable).
@@ -166,8 +166,8 @@ def jc_constitutive_residual_torch(
 
 def momentum_residual_np(
     x: np.ndarray,
-    V: np.ndarray,
-    dV_dx: np.ndarray,
+    V: np.ndarray,  # noqa: N803
+    dV_dx: np.ndarray,  # noqa: N803
     sigma: np.ndarray,
     damage: np.ndarray,
     d_bullet_m: float,
@@ -204,8 +204,8 @@ def momentum_residual_np(
 
 def momentum_residual_torch(
     x: Tensor,  # torch.Tensor - penetration depth (m)
-    V: Tensor,  # torch.Tensor — velocity (m/s)
-    dV_dx: Tensor,  # torch.Tensor — velocity gradient (from autograd)
+    V: Tensor,  # torch.Tensor — velocity (m/s)  # noqa: N803
+    dV_dx: Tensor,  # torch.Tensor — velocity gradient (from autograd)  # noqa: N803
     sigma: Tensor,  # torch.Tensor — flow stress (MPa).
                       # sigma is already the effective stress σ_eff = σ_raw · (1 - D)
                       # from the simulator; the damage factor must NOT be applied again.
@@ -288,12 +288,12 @@ def strain_residual_torch(
 # ===================================================================
 
 def energy_residual_np(
-    dT_dx: np.ndarray,
+    dT_dx: np.ndarray,  # noqa: N803
     sigma: np.ndarray,
     damage: np.ndarray,
     d_eps_dx: np.ndarray,
     rho: float,
-    Cp: float,
+    Cp: float,  # noqa: N803
     beta: float = TAYLOR_QUINNEY_BETA,
 ) -> np.ndarray:
     """
@@ -318,7 +318,7 @@ def energy_residual_np(
 
 
 def energy_residual_torch(
-    dT_dx: Tensor,  # torch.Tensor — temperature gradient (from autograd)
+    dT_dx: Tensor,  # torch.Tensor — temperature gradient (from autograd)  # noqa: N803
     sigma: Tensor,  # torch.Tensor — flow stress (MPa).
                       # sigma is already the effective stress σ_eff = σ_raw · (1 - D)
                       # from the simulator; the damage factor must NOT be applied again.
@@ -326,7 +326,7 @@ def energy_residual_torch(
                       # does NOT enter the residual calculation here.
     d_eps_dx: Tensor,  # torch.Tensor — strain gradient
     rho: float | Tensor,
-    Cp: float | Tensor,
+    Cp: float | Tensor,  # noqa: N803
     beta: float = TAYLOR_QUINNEY_BETA,
 ) -> Tensor:
     """Adiabatic heating residual (PyTorch, differentiable).
@@ -349,20 +349,20 @@ def energy_residual_torch(
 def pinn_physics_loss_np(
     # Network outputs at collocation points
     sigma_pred: np.ndarray,
-    V_pred: np.ndarray,
-    T_pred: np.ndarray,
+    V_pred: np.ndarray,  # noqa: N803
+    T_pred: np.ndarray,  # noqa: N803
     eps_pred: np.ndarray,
     damage_pred: np.ndarray,
     # Gradients (from autograd in PyTorch; finite diff here for testing)
-    dV_dx: np.ndarray,
-    dT_dx: np.ndarray,
+    dV_dx: np.ndarray,  # noqa: N803
+    dT_dx: np.ndarray,  # noqa: N803
     d_eps_dx: np.ndarray,
     # Inputs
     x_input: np.ndarray,
     eps_dot: np.ndarray,
     # Material constants
-    A: float, B: float, n: float, C: float, m: float,
-    T_melt: float, rho: float, Cp: float,
+    A: float, B: float, n: float, C: float, m: float,  # noqa: N803
+    T_melt: float, rho: float, Cp: float,  # noqa: N803
     d_bullet_m: float, t_plate_m: float, m_bullet_kg: float,
     shear_angle_deg: float = 6.0,
     # Loss weights

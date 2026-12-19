@@ -71,8 +71,8 @@ class RechtIpsonResult:
     penetrated: bool            # True if V₀ > V₅₀
     momentum_factor: float      # a = m_p / (m_p + m_plug)
     plug_mass_kg: float         # Mass of the sheared plug
-    perforation_energy_J: float # Energy to perforate the plate
-    tau_f_MPa: float            # Shear failure stress used
+    perforation_energy_J: float # Energy to perforate the plate  # noqa: N815
+    tau_f_MPa: float            # Shear failure stress used  # noqa: N815
 
 
 def _estimate_tau_f(mat: dict) -> float:
@@ -107,7 +107,7 @@ def _estimate_tau_f(mat: dict) -> float:
 
 
 def recht_ipson(
-    V0_ms: float,
+    V0_ms: float,  # noqa: N803
     plate_thickness_mm: float,
     material_name: str = "RHA_steel",
     bullet_mass_g: float = 7.9,
@@ -115,7 +115,7 @@ def recht_ipson(
     obliquity_angle_deg: float = 0.0,
     *,
     shear_angle_deg: float = 6.0,
-    tau_f_override_MPa: float | None = None,
+    tau_f_override_MPa: float | None = None,  # noqa: N803
 ) -> RechtIpsonResult:
     """
     Recht-Ipson analytical residual velocity model.
@@ -204,8 +204,8 @@ def recht_ipson(
 # ===================================================================
 
 def lambert_jonas(
-    V0_ms: float,
-    V50_ms: float,
+    V0_ms: float,  # noqa: N803
+    V50_ms: float,  # noqa: N803
     m_p_kg: float,
     m_plug_kg: float,
     p: float = 2.0,

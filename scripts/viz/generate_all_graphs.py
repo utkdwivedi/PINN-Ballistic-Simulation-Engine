@@ -58,7 +58,7 @@ COLORS = ['#e63946', '#457b9d', '#2a9d8f', '#e9c46a', '#f4a261',
 # ║  HELPER                                                          ║
 # ╚═══════════════════════════════════════════════════════════════════╝
 
-def compute_time(x_mm, V_ms):
+def compute_time(x_mm, V_ms):  # noqa: N803
     """Compute cumulative time array from depth and velocity."""
     dx_m = np.diff(x_mm) / 1000.0
     v_avg = np.maximum((V_ms[:-1] + V_ms[1:]) / 2.0, 1e-6)

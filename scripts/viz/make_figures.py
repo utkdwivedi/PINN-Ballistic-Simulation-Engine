@@ -74,7 +74,7 @@ def save_fig(fig: Figure, name: str) -> None:
     print(f"  [Saved] {name}.{'/'.join(labels)}")
 
 
-def compute_time(x_mm, V_ms):
+def compute_time(x_mm, V_ms):  # noqa: N803
     """Compute cumulative time array from depth and velocity."""
     dx_m = np.diff(x_mm) / 1000.0
     v_avg = np.maximum((V_ms[:-1] + V_ms[1:]) / 2.0, 1e-6)
@@ -82,7 +82,7 @@ def compute_time(x_mm, V_ms):
     return np.insert(np.cumsum(dt_s), 0, 0.0) * 1e6  # µs
 
 
-def ri_analytical(V0, V50, plug_mass, bullet_mass):
+def ri_analytical(V0, V50, plug_mass, bullet_mass):  # noqa: N803
     if V0 <= V50:
         return 0.0
     a = bullet_mass / (bullet_mass + plug_mass)

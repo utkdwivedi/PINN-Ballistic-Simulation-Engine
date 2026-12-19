@@ -326,7 +326,7 @@ def _integrate_trajectory(
 def simulate_trajectory(
     plate_thickness_mm: float,
     material_name: str = "RHA_steel",
-    plate_temperature_K: float = 298.0,
+    plate_temperature_K: float = 298.0,  # noqa: N803
     bullet_velocity_ms: float = 715.0,
     bullet_mass_g: float = 7.9,
     bullet_diameter_mm: float = 7.62,
@@ -542,11 +542,11 @@ class SimResult:
     ballistic_limit_ms: float
     penetration_depth_mm: float
     deformation_diameter_mm: float
-    energy_initial_J: float
-    energy_absorbed_J: float
+    energy_initial_J: float  # noqa: N815
+    energy_absorbed_J: float  # noqa: N815
     energy_absorption_pct: float
-    sigma_avg_MPa: float
-    peak_temperature_K: float
+    sigma_avg_MPa: float  # noqa: N815
+    peak_temperature_K: float  # noqa: N815
     peak_strain: float
     peak_damage: float
     T_star_peak: float
@@ -556,7 +556,7 @@ class SimResult:
 def simulate_ballistic_impact(
     plate_thickness_mm: float,
     material_name: str = "RHA_steel",
-    plate_temperature_K: float = 298.0,
+    plate_temperature_K: float = 298.0,  # noqa: N803
     bullet_velocity_ms: float = 715.0,
     bullet_mass_g: float = 7.9,
     bullet_diameter_mm: float = 7.62,
@@ -677,7 +677,7 @@ def generate_pinn_data(
     velocities_ms: np.ndarray,
     material_names: list,
     obliquities_deg: np.ndarray,
-    plate_temperatures_K: np.ndarray,
+    plate_temperatures_K: np.ndarray,  # noqa: N803
     output_dir: str = "pinn_data",
     bullet_mass_g: float = 7.9,
     bullet_diameter_mm: float = 7.62,

@@ -192,11 +192,11 @@ def _jc_sigma_batch(
 # ===========================================================
 
 def johnson_cook_stress(
-    epsilon: Numeric, epsilon_dot: Numeric, T: Numeric,
-    A: float, B: float, n: float, C: float, m: float,
-    T_melt: float,
+    epsilon: Numeric, epsilon_dot: Numeric, T: Numeric,  # noqa: N803
+    A: float, B: float, n: float, C: float, m: float,  # noqa: N803
+    T_melt: float,  # noqa: N803
     epsilon_dot_ref: float = 1.0,
-    T_room: float = T_ROOM,
+    T_room: float = T_ROOM,  # noqa: N803
     clamp_low_rate: bool = True
 ) -> tuple[Numeric, dict[str, Numeric]]:
     """

@@ -51,7 +51,7 @@ def _cs_dif_batch(edot: np.ndarray, d: float, q: float) -> np.ndarray:
     return out
 
 
-def cowper_symonds_dif(epsilon_dot: Numeric, D: float, q: float) -> Numeric:
+def cowper_symonds_dif(epsilon_dot: Numeric, D: float, q: float) -> Numeric:  # noqa: N803
     """Scalar fast-path; array via compiled batch (NOT np.vectorize)."""
     if D <= 0.0 or q <= 0.0:
         raise ValueError("Cowper-Symonds constants D and q must be strictly positive.")
@@ -62,7 +62,7 @@ def cowper_symonds_dif(epsilon_dot: Numeric, D: float, q: float) -> Numeric:
 
 
 def cowper_symonds_stress(
-    sigma_static: Numeric, epsilon_dot: Numeric, D: float, q: float,
+    sigma_static: Numeric, epsilon_dot: Numeric, D: float, q: float,  # noqa: N803
 ) -> tuple[Numeric, Numeric]:
     dif = cowper_symonds_dif(epsilon_dot, D, q)
     return sigma_static * dif, dif

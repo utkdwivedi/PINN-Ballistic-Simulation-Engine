@@ -14,7 +14,7 @@ from ballistic.physics.recht_ipson import (
 from ballistic.simulation import simulate_ballistic_impact, simulate_trajectory
 
 
-def compute_time(x_mm, V_ms):
+def compute_time(x_mm, V_ms):  # noqa: N803
     """Compute time array from x and V arrays."""
     dx_m = np.diff(x_mm) / 1000.0
     v_avg = (V_ms[:-1] + V_ms[1:]) / 2.0
@@ -24,7 +24,7 @@ def compute_time(x_mm, V_ms):
     time_s = np.insert(np.cumsum(dt_s), 0, 0.0)
     return time_s
 
-def ri_analytical(V0, V50, plug_mass, bullet_mass):
+def ri_analytical(V0, V50, plug_mass, bullet_mass):  # noqa: N803
     if V0 <= V50:
         return 0.0
     a = bullet_mass / (bullet_mass + plug_mass)

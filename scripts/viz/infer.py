@@ -73,7 +73,7 @@ def load_model(checkpoint: str = "models/pinn_production_best.pt",
 
 
 def prepare_input(thickness_mm: float, velocity_ms: float, obliquity_deg: float,
-                  material: str, temperature_K: float, x_mm: float) -> torch.Tensor:
+                  material: str, temperature_K: float, x_mm: float) -> torch.Tensor:  # noqa: N803
     mat_keys = list(MATERIALS.keys())
     if material not in mat_keys:
         raise ValueError(f"Unknown material '{material}'. Available: {mat_keys}")

@@ -235,7 +235,7 @@ def lambert_jonas(
 def validate_against_simulation(
     plate_thickness_mm: float = 10.0,
     material_name: str = "RHA_steel",
-    velocities_ms: list = None,
+    velocities_ms: list | None = None,
     **kwargs,
 ) -> list:
     """

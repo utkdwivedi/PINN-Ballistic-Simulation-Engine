@@ -8,6 +8,7 @@ Usage:  python generate_all_graphs.py
 Output: results/plots/all_graphs/  (created automatically)
 """
 
+import logging
 import os
 
 import matplotlib.pyplot as plt
@@ -19,6 +20,8 @@ from ballistic.physics.recht_ipson import recht_ipson
 from ballistic.simulation import simulate_ballistic_impact, simulate_trajectory
 
 # ── Global plot style ──────────────────────────────────────────────
+logger = logging.getLogger(__name__)
+
 plt.rcParams.update({
     'font.family': 'serif',
     'font.size': 11,
@@ -169,7 +172,7 @@ def section_1_single_trajectory():
     fig, ax = plt.subplots(figsize=(8, 5))
     sc = ax.scatter(eps, sig, c=T, cmap='hot', s=12, zorder=3)
     ax.plot(eps, sig, lw=1.5, color='grey', alpha=0.4, zorder=2)
-    cbar = plt.colorbar(sc, ax=ax, label='Temperature (K)')
+    plt.colorbar(sc, ax=ax, label='Temperature (K)')
     ax.set_xlabel("Plastic Strain (m/m)")
     ax.set_ylabel("Effective Flow Stress (MPa)")
     ax.set_title("Dynamic Stress–Strain Curve (colored by Temperature)")
@@ -227,9 +230,9 @@ def section_2_multi_material():
                                             M_BULLET, D_BULLET, 0.0)
             v50_data[MAT_LABELS[mn]] = res.ballistic_limit_ms
         except Exception:
-            pass
+            logger.exception("Could not plot ballistic limit for %s", mn)
 
-    fig, ax = plt.subplots(figsize=(10, 5))
+    _, ax = plt.subplots(figsize=(10, 5))
     bars = ax.barh(list(v50_data.keys()), list(v50_data.values()),
                    color=COLORS[:len(v50_data)], edgecolor='black', linewidth=0.5)
     for bar, val in zip(bars, v50_data.values()):
@@ -240,14 +243,14 @@ def section_2_multi_material():
     save("07_v50_comparison_bar")
 
     # ── 2b. Velocity Decay overlay (all materials) ─────────────────
-    fig, ax = plt.subplots(figsize=(9, 5))
+    _, ax = plt.subplots(figsize=(9, 5))
     for i, mn in enumerate(MAT_NAMES):
         try:
             traj = simulate_trajectory(T_PLATE, mn, 298.0, V0, M_BULLET, D_BULLET)
             ax.plot(traj["x_mm"], traj["V_ms"], lw=2,
                     color=COLORS[i], label=MAT_LABELS[mn])
         except Exception:
-            pass
+            logger.exception("Could not plot velocity for %s", mn)
     ax.set_xlabel("Depth (mm)")
     ax.set_ylabel("Velocity (m/s)")
     ax.set_title(f"Velocity Decay Comparison — {V0:.0f} m/s into {T_PLATE}mm plates")
@@ -255,7 +258,7 @@ def section_2_multi_material():
     save("08_velocity_decay_all_materials")
 
     # ── 2c. Temperature Rise overlay ───────────────────────────────
-    fig, ax = plt.subplots(figsize=(9, 5))
+    _, ax = plt.subplots(figsize=(9, 5))
     for i, mn in enumerate(MAT_NAMES):
         try:
             traj = simulate_trajectory(T_PLATE, mn, 298.0, V0, M_BULLET, D_BULLET)
@@ -263,7 +266,7 @@ def section_2_multi_material():
                     color=COLORS[i], label=MAT_LABELS[mn])
             ax.axhline(MATERIALS[mn]["T_melt"], color=COLORS[i], ls=':', alpha=0.4)
         except Exception:
-            pass
+            logger.exception("Could not plot temperature for %s", mn)
     ax.set_xlabel("Depth (mm)")
     ax.set_ylabel("Temperature (K)")
     ax.set_title(f"Adiabatic Temperature Rise — {V0:.0f} m/s into {T_PLATE}mm plates")
@@ -271,14 +274,14 @@ def section_2_multi_material():
     save("09_temperature_all_materials")
 
     # ── 2d. Stress-Strain overlay ──────────────────────────────────
-    fig, ax = plt.subplots(figsize=(9, 5))
+    _, ax = plt.subplots(figsize=(9, 5))
     for i, mn in enumerate(MAT_NAMES):
         try:
             traj = simulate_trajectory(T_PLATE, mn, 298.0, V0, M_BULLET, D_BULLET)
             ax.plot(traj["strain"], traj["sigma_MPa"], lw=2,
                     color=COLORS[i], label=MAT_LABELS[mn])
         except Exception:
-            pass
+            logger.exception("Could not plot stress-strain for %s", mn)
     ax.set_xlabel("Plastic Strain")
     ax.set_ylabel("Flow Stress (MPa)")
     ax.set_title("Dynamic Stress–Strain Curves — All Materials")
@@ -304,7 +307,7 @@ def section_3_thickness_sweep():
         ri = recht_ipson(1000.0, float(t), MAT, M_BULLET, D_BULLET)
         v50_ri.append(ri.V50_ms)
 
-    fig, ax = plt.subplots(figsize=(8, 5))
+    _, ax = plt.subplots(figsize=(8, 5))
     ax.plot(thicknesses, v50_num, 'o-', lw=2, color='#e63946',
             markersize=7, label='Numerical Engine')
     ax.plot(thicknesses, v50_ri, 's--', lw=2, color='#457b9d',
@@ -317,7 +320,7 @@ def section_3_thickness_sweep():
     save("11_v50_vs_thickness")
 
     # ── 3b. Velocity decay at different thicknesses ────────────────
-    fig, ax = plt.subplots(figsize=(9, 5))
+    _, ax = plt.subplots(figsize=(9, 5))
     for i, t in enumerate([5, 10, 15, 20]):
         traj = simulate_trajectory(float(t), MAT, 298.0, V0, M_BULLET, D_BULLET)
         ax.plot(traj["x_mm"], traj["V_ms"], lw=2,
@@ -355,7 +358,7 @@ def section_4_velocity_sensitivity():
         ri = recht_ipson(float(v), T_PLATE, MAT, M_BULLET, D_BULLET)
         Vr_ri.append(ri.residual_velocity_ms)
 
-    fig, ax = plt.subplots(figsize=(9, 5))
+    _, ax = plt.subplots(figsize=(9, 5))
     ax.plot(V_sweep, Vr_num, 'o-', color='#e63946', markersize=4, lw=2,
             label='Numerical Engine')
     ax.plot(V_sweep, Vr_ri, '--', color='#457b9d', lw=2,
@@ -373,7 +376,7 @@ def section_4_velocity_sensitivity():
     save("13_residual_vs_impact")
 
     # ── 4b. Velocity decay curves at different V0 ──────────────────
-    fig, ax = plt.subplots(figsize=(9, 5))
+    _, ax = plt.subplots(figsize=(9, 5))
     for i, v0 in enumerate([400, 600, 800, 1000, 1200]):
         traj = simulate_trajectory(T_PLATE, MAT, 298.0, float(v0),
                                    M_BULLET, D_BULLET)
@@ -399,7 +402,7 @@ def section_5_jc_decomposition():
     eps_range = np.linspace(0.001, 1.0, 200)
     temps = [298, 600, 900, 1200, 1500]
 
-    fig, ax = plt.subplots(figsize=(9, 5))
+    _, ax = plt.subplots(figsize=(9, 5))
     for i, T in enumerate(temps):
         sig, _ = johnson_cook_stress(
             eps_range, 1e4, float(T),
@@ -416,7 +419,7 @@ def section_5_jc_decomposition():
 
     # ── 5b. Effect of Strain Rate on JC flow stress ────────────────
     rates = [1, 1e2, 1e3, 1e4, 1e5]
-    fig, ax = plt.subplots(figsize=(9, 5))
+    _, ax = plt.subplots(figsize=(9, 5))
     for i, rate in enumerate(rates):
         sig, _ = johnson_cook_stress(
             eps_range, rate, 298.0,
@@ -448,7 +451,7 @@ def section_6_energy_analysis():
                                          M_BULLET, D_BULLET)
         e_pct.append(res.energy_absorption_pct)
 
-    fig, ax = plt.subplots(figsize=(8, 5))
+    _, ax = plt.subplots(figsize=(8, 5))
     ax.plot(V_sweep, e_pct, 'o-', lw=2, color='#d62728', markersize=5)
     ax.axhline(100, ls='--', color='grey', alpha=0.5, label='100% (bullet stopped)')
     ax.set_xlabel("Impact Velocity (m/s)")
@@ -469,9 +472,9 @@ def section_6_energy_analysis():
             mat_names_clean.append(MAT_LABELS[mn])
             energies.append(res.energy_absorbed_J)
         except Exception:
-            pass
+            logger.exception("Could not plot absorbed energy for %s", mn)
 
-    fig, ax = plt.subplots(figsize=(10, 5))
+    _, ax = plt.subplots(figsize=(10, 5))
     bars = ax.barh(mat_names_clean, energies,
                    color=COLORS[:len(mat_names_clean)], edgecolor='black', lw=0.5)
     for bar, val in zip(bars, energies):
@@ -503,12 +506,12 @@ def section_7_validation():
     vr_num = np.array(vr_num)
     vr_ri  = np.array(vr_ri)
 
-    fig, ax = plt.subplots(figsize=(7, 7))
+    _, ax = plt.subplots(figsize=(7, 7))
     lim = max(max(vr_num), max(vr_ri)) * 1.1
     ax.plot([0, lim], [0, lim], 'k--', lw=1, alpha=0.5, label='Perfect Agreement')
     ax.scatter(vr_ri, vr_num, c=V_list, cmap='plasma', s=50, edgecolors='black',
                linewidth=0.5, zorder=3)
-    cbar = plt.colorbar(ax.collections[0], ax=ax, label='Impact Velocity (m/s)')
+    plt.colorbar(ax.collections[0], ax=ax, label='Impact Velocity (m/s)')
     ax.set_xlabel("Recht-Ipson V_r (Analytical) [m/s]")
     ax.set_ylabel("Numerical V_r (Simulation) [m/s]")
     ax.set_title("Parity Plot — Numerical vs Analytical Residual Velocity")
@@ -521,7 +524,7 @@ def section_7_validation():
 
     # ── 7b. V_r Error (Absolute) vs Impact Velocity ────────────────
     delta = np.abs(vr_num - vr_ri)
-    fig, ax = plt.subplots(figsize=(8, 5))
+    _, ax = plt.subplots(figsize=(8, 5))
     ax.bar(V_list, delta, width=40, color='#e9c46a', edgecolor='black', lw=0.5)
     ax.set_xlabel("Impact Velocity (m/s)")
     ax.set_ylabel("|ΔV_r| (m/s)")
@@ -540,7 +543,7 @@ def section_7_validation():
     unique_modes = list(set(modes))
     mode_colors = {m: COLORS[i] for i, m in enumerate(unique_modes)}
 
-    fig, ax = plt.subplots(figsize=(10, 4))
+    _, ax = plt.subplots(figsize=(10, 4))
     for v, mode in zip(V_sweep, modes):
         ax.barh(0, 1, left=v, color=mode_colors[mode], edgecolor='none', height=0.5)
 
@@ -572,7 +575,7 @@ def section_8_heatmap():
                                             M_BULLET, D_BULLET)
             peak_T_grid[i, j] = res.peak_temperature_K
 
-    fig, ax = plt.subplots(figsize=(9, 6))
+    _, ax = plt.subplots(figsize=(9, 6))
     im = ax.imshow(peak_T_grid, cmap='inferno', aspect='auto', origin='lower')
     ax.set_xticks(range(len(velocities)))
     ax.set_xticklabels([f'{v}' for v in velocities])

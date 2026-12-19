@@ -36,7 +36,7 @@ def test_dataset_initialization(generated_data):
     assert len(y) == 5
     
     stats = ds.get_stats()
-    in_min, in_max = stats["input_range"]
+    _, in_max = stats["input_range"]
     # Because of material_id (which isn't normalized), the max should be around num_materials
     assert in_max > 1.0 and in_max <= 10.0
     

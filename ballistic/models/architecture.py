@@ -96,7 +96,7 @@ class BallisticHardPINN(nn.Module):
         self.register_buffer("v0_log_min", torch.tensor(float(v0_lo), dtype=torch.float32))
         self.register_buffer("v0_log_span", torch.tensor(float(v0_hi - v0_lo), dtype=torch.float32))
 
-        v_max_lo, v_max_hi = TARGET_RANGES["V_ms"]
+        _, v_max_hi = TARGET_RANGES["V_ms"]
         self.register_buffer("v_max_target", torch.tensor(float(v_max_hi), dtype=torch.float32))
 
         tp_lo, tp_hi = INPUT_RANGES["plate_temperature_K"]

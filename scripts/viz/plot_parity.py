@@ -75,7 +75,7 @@ def main():
     # Plotting
     target_names = ["Velocity (m/s)", "Stress (MPa)", "Temperature (K)", "Strain", "Damage"]
     
-    fig, axes = plt.subplots(2, 3, figsize=(15, 10))
+    _, axes = plt.subplots(2, 3, figsize=(15, 10))
     axes = axes.flatten()
     
     for i in range(5):

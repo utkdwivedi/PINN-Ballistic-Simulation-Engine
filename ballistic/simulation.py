@@ -124,7 +124,6 @@ def _integrate_core(
     """
     SQRT3 = math.sqrt(3.0)
     w = w_ratio * d_bullet
-    perimeter = math.pi * d_bullet
     tan_alpha = math.tan(math.radians(shear_angle))
     dx = t_plate / n_steps
 
@@ -238,7 +237,6 @@ def _integrate_trajectory(
     """
     SQRT3 = math.sqrt(3.0)
     w = w_ratio * d_bullet
-    perimeter = math.pi * d_bullet
     tan_alpha = math.tan(math.radians(shear_angle))
     dx = t_plate / n_steps
 
@@ -381,7 +379,7 @@ def simulate_trajectory(
 
 def _compute_n_steps(t_plate_m: float) -> int:
     """Adaptive: fixed spatial resolution, not fixed step count."""
-    return min(max(int(math.ceil(t_plate_m / SPATIAL_RESOLUTION_M)), MIN_STEPS), MAX_STEPS)
+    return min(max(math.ceil(t_plate_m / SPATIAL_RESOLUTION_M), MIN_STEPS), MAX_STEPS)
 
 
 def _integrate_penetration(
@@ -795,11 +793,9 @@ def generate_pinn_data(
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         futures = []
-        shard_id = 0
-        for start in range(0, N, chunk_size):
+        for shard_id, start in enumerate(range(0, N, chunk_size)):
             end = min(start + chunk_size, N)
             futures.append(pool.submit(_process_chunk, start, end, shard_id))
-            shard_id += 1
         for f in concurrent.futures.as_completed(futures):
             total_rows += f.result()
 
@@ -817,8 +813,8 @@ if __name__ == "__main__":
     print("  simulation.py — Full Test Suite")
     print("=" * 70)
 
-    base = dict(material_name="RHA_steel", bullet_velocity_ms=715.0,
-                bullet_mass_g=7.9, bullet_diameter_mm=7.62)
+    base = {"material_name": "RHA_steel", "bullet_velocity_ms": 715.0,
+            "bullet_mass_g": 7.9, "bullet_diameter_mm": 7.62}
 
     # S1: Thickness sweep
     print("\n>>> S1: Thickness sweep\n")

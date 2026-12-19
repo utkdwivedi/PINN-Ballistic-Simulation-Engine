@@ -8,8 +8,6 @@ Run: python stage1_part2_cowper_symonds.py
 """
 from __future__ import annotations
 
-from typing import Union
-
 import numpy as np
 from numpy.typing import NDArray
 
@@ -24,7 +22,7 @@ except ImportError:
 
 from ballistic.physics.johnson_cook import MATERIALS, T_ROOM, johnson_cook_stress
 
-Numeric = Union[float, NDArray[np.floating]]
+Numeric = float | NDArray[np.floating]
 
 
 
@@ -79,7 +77,7 @@ if __name__ == "__main__":
     test_rates = [1e0, 1e2, 1e3, 1e4, 1e5, 1e6]
 
     print("\n--- DIF vs Strain Rate ---\n")
-    for mat_name, mat in MATERIALS.items():
+    for mat in MATERIALS.values():
         if "cs_D" not in mat or "cs_q" not in mat:
             continue
         print(f"  {mat['label']}  (D={mat['cs_D']}, q={mat['cs_q']})")

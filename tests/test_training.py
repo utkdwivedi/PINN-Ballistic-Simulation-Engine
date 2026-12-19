@@ -26,7 +26,7 @@ def test_model_forward_no_nan(mini_dataset):
         Subset(mini_dataset, range(min(64, len(mini_dataset)))),
         batch_size=64
     )
-    x, y = next(iter(loader))
+    x, _ = next(iter(loader))
     with torch.no_grad():
         out = model(x)
     assert not torch.isnan(out).any(), "Model output contains NaN"
@@ -289,7 +289,7 @@ def test_hard_pinn_physics_loss_well_conditioned(mini_dataset):
     device = "cpu"
     model = BallisticHardPINN()
     loader = DataLoader(Subset(mini_dataset, range(min(32, len(mini_dataset)))), batch_size=32)
-    bx, by = next(iter(loader))
+    bx, _ = next(iter(loader))
 
     mat_tensors = {
         "A": MAT_A.to(device), "B": MAT_B.to(device), "n": MAT_N.to(device),

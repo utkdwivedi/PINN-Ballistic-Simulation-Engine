@@ -96,7 +96,6 @@ def generate_benchmark_trajectories(n_trajectories: int = 100, seed: int = 42) -
         sigma_arr = res[3][:n_active]     # MPa
         T_arr = res[4][:n_active]         # K
         eps_arr = res[5][:n_active]       # -
-        edot_arr = res[6][:n_active]      # s^-1
         D_arr = res[7][:n_active]         # -
 
         trajectories.append({

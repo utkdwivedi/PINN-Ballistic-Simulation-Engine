@@ -70,7 +70,6 @@ def evaluate_trajectory_on_model(model, V0, h_mm, theta, mat_name, T_plate, mat_
     V_sim = np.array(hist["V_ms"], dtype=np.float32)
     sigma_sim = np.array(hist["sigma_MPa"], dtype=np.float32)
     T_sim = np.array(hist["T_K"], dtype=np.float32)
-    eps_sim = np.array(hist["strain"], dtype=np.float32)
     damage_sim = np.array(hist["damage"], dtype=np.float32)
 
     N = len(x_mm_arr)
@@ -102,8 +101,6 @@ def evaluate_trajectory_on_model(model, V0, h_mm, theta, mat_name, T_plate, mat_
     V_pred = (preds_norm[:, 0] * 3000.0).detach().cpu().numpy()
     sigma_pred = (preds_norm[:, 1] * 3000.0).detach().cpu().numpy()
     T_pred = (preds_norm[:, 2] * 2300.0 + 200.0).detach().cpu().numpy()
-    eps_norm_val = preds_norm[:, 3].detach().cpu().numpy()
-    eps_pred = np.expm1(eps_norm_val * 6.0)
     damage_pred = (preds_norm[:, 4]).detach().cpu().numpy()
 
     # Residuals

@@ -12,7 +12,6 @@ from __future__ import annotations
 import json
 import math
 import os
-from typing import Union
 
 import numpy as np
 from numpy.typing import NDArray
@@ -26,7 +25,7 @@ except ImportError:
         return _d
     njit = _dummy_njit  # type: ignore[assignment]
 
-Numeric = Union[float, NDArray[np.floating]]
+Numeric = float | NDArray[np.floating]
 T_ROOM: float = 298.0
 
 
@@ -126,7 +125,6 @@ MATERIALS: dict[str, dict] = _load_materials()
 
 def reload_materials() -> None:
     """Hot-reload materials from JSON without restarting the runtime."""
-    global MATERIALS
     MATERIALS.clear()
     MATERIALS.update(_load_materials())
 

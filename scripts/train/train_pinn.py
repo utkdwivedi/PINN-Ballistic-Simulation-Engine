@@ -20,6 +20,7 @@ import datetime
 import hashlib
 import io
 import json
+import logging
 import math
 import os
 from pathlib import Path
@@ -285,8 +286,8 @@ def main():
         try:
             model.load_state_dict(torch.load(args.warmstart, map_location=device))
             print(f"Loaded pretrained weights from {args.warmstart}")
-        except Exception as e:
-            print(f"Warm‑start failed ({e}) – initializing from scratch.")
+        except Exception:
+            logging.getLogger(__name__).exception("Warm‑start failed for %s", args.warmstart)
 
     optimizer = optim.Adam(model.parameters(), lr=args.lr)
     criterion = nn.MSELoss()
@@ -309,109 +310,107 @@ def main():
     os.makedirs(log_dir, exist_ok=True)
     timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     csv_path = os.path.join(log_dir, f"training_{args.arch}_{timestamp}.csv")
-    csv_file = open(csv_path, "w", newline="")
-    csv_writer = csv.writer(csv_file)
-    csv_writer.writerow(["epoch", "data_loss", "phys_loss", "total_loss", "lr", "grad_norm", "val_mse",
-                         "grad_norm_pre_clip"])
+    with open(csv_path, "w", newline="") as csv_file:
+        csv_writer = csv.writer(csv_file)
+        csv_writer.writerow(["epoch", "data_loss", "phys_loss", "total_loss", "lr", "grad_norm", "val_mse",
+                             "grad_norm_pre_clip"])
 
-    best_val = float("inf")
-    best_digest = None
-    os.makedirs("models", exist_ok=True)
+        best_val = float("inf")
+        best_digest = None
+        os.makedirs("models", exist_ok=True)
 
-    @torch.no_grad()
-    def validation_mse():
-        model.eval()
-        total = 0.0
-        for inputs, targets in val_loader:
-            inputs, targets = inputs.to(device), targets.to(device)
-            total += criterion(model(inputs), targets).item() * inputs.size(0)
-        return total / len(val_ds)
+        @torch.no_grad()
+        def validation_mse():
+            model.eval()
+            total = 0.0
+            for inputs, targets in val_loader:
+                inputs, targets = inputs.to(device), targets.to(device)
+                total += criterion(model(inputs), targets).item() * inputs.size(0)
+            return total / len(val_ds)
 
-    for epoch in range(args.epochs):
-        model.train()
-        epoch_data = epoch_phys = epoch_total = epoch_grad_norm = 0.0
-        epoch_grad_norm_pre_clip = 0.0
-        for batch_x, batch_y in train_loader:
-            batch_x, batch_y = batch_x.to(device), batch_y.to(device)
-            optimizer.zero_grad()
+        for epoch in range(args.epochs):
+            model.train()
+            epoch_data = epoch_phys = epoch_total = epoch_grad_norm = 0.0
+            epoch_grad_norm_pre_clip = 0.0
+            for batch_x, batch_y in train_loader:
+                batch_x, batch_y = batch_x.to(device), batch_y.to(device)
+                optimizer.zero_grad()
 
-            # Autograd on x_mm (column 5)
-            x_mm = batch_x[:, 5:6].clone().detach().requires_grad_(True)
-            batch_x_adj = torch.cat([batch_x[:, :5], x_mm], dim=1)
-            preds_norm = model(batch_x_adj)
+                # Autograd on x_mm (column 5)
+                x_mm = batch_x[:, 5:6].clone().detach().requires_grad_(True)
+                batch_x_adj = torch.cat([batch_x[:, :5], x_mm], dim=1)
+                preds_norm = model(batch_x_adj)
 
-            loss_data = criterion(preds_norm, batch_y)
-            loss_phys, comps = compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device, model=model)
+                loss_data = criterion(preds_norm, batch_y)
+                loss_phys, _ = compute_physics_loss(preds_norm, x_mm, batch_x, mat_tensors, device, model=model)
 
-            # Simple adaptive weighting (balance scales)
-            if args.adaptive_weighting:
-                scale = loss_phys.item() / (loss_data.item() + 1e-12)
-                scale = max(0.1, min(scale, 10.0))
-                lambda_data = scale
-            else:
-                lambda_data = 1.0
+                # Simple adaptive weighting (balance scales)
+                if args.adaptive_weighting:
+                    scale = loss_phys.item() / (loss_data.item() + 1e-12)
+                    scale = max(0.1, min(scale, 10.0))
+                    lambda_data = scale
+                else:
+                    lambda_data = 1.0
 
-            loss_total = lambda_data * loss_data + loss_phys
-            loss_total.backward()
+                loss_total = lambda_data * loss_data + loss_phys
+                loss_total.backward()
 
-            # Clipping returns the original global L2 norm. Both epoch means
-            # weight each batch by its sample count.
-            pre_clip = nn.utils.clip_grad_norm_(model.parameters(), GRAD_CLIP)
-            epoch_grad_norm_pre_clip += pre_clip.item() * batch_x.size(0)
+                # Clipping returns the original global L2 norm. Both epoch means
+                # weight each batch by its sample count.
+                pre_clip = nn.utils.clip_grad_norm_(model.parameters(), GRAD_CLIP)
+                epoch_grad_norm_pre_clip += pre_clip.item() * batch_x.size(0)
 
-            # Preserve the existing post-clipping grad_norm column.
-            total_norm = 0.0
-            for p in model.parameters():
-                if p.grad is not None:
-                    total_norm += p.grad.norm(2).item() ** 2
-            epoch_grad_norm += (total_norm ** 0.5) * batch_x.size(0)
+                # Preserve the existing post-clipping grad_norm column.
+                total_norm = 0.0
+                for p in model.parameters():
+                    if p.grad is not None:
+                        total_norm += p.grad.norm(2).item() ** 2
+                epoch_grad_norm += (total_norm ** 0.5) * batch_x.size(0)
 
-            optimizer.step()
+                optimizer.step()
 
-            n = batch_x.size(0)
-            epoch_data += loss_data.item() * n
-            epoch_phys += loss_phys.item() * n
-            epoch_total += loss_total.item() * n
+                n = batch_x.size(0)
+                epoch_data += loss_data.item() * n
+                epoch_phys += loss_phys.item() * n
+                epoch_total += loss_total.item() * n
 
-        # End‑of‑epoch statistics
-        N = len(train_ds)
-        epoch_data /= N
-        epoch_phys /= N
-        epoch_total /= N
-        epoch_grad_norm /= N
-        epoch_grad_norm_pre_clip /= N
-        scheduler.step()
+            # End‑of‑epoch statistics
+            N = len(train_ds)
+            epoch_data /= N
+            epoch_phys /= N
+            epoch_total /= N
+            epoch_grad_norm /= N
+            epoch_grad_norm_pre_clip /= N
+            scheduler.step()
 
-        # Validation (data MSE only)
-        val_loss = validation_mse()
+            # Validation (data MSE only)
+            val_loss = validation_mse()
 
-        # Log epoch metrics
-        csv_writer.writerow([
-            epoch + 1,
-            f"{epoch_data:.6f}",
-            f"{epoch_phys:.6f}",
-            f"{epoch_total:.6f}",
-            f"{optimizer.param_groups[0]['lr']:.6e}",
-            f"{epoch_grad_norm:.6f}",
-            f"{val_loss:.6f}",
-            f"{epoch_grad_norm_pre_clip:.9g}",
-        ])
-        csv_file.flush()
+            # Log epoch metrics
+            csv_writer.writerow([
+                epoch + 1,
+                f"{epoch_data:.6f}",
+                f"{epoch_phys:.6f}",
+                f"{epoch_total:.6f}",
+                f"{optimizer.param_groups[0]['lr']:.6e}",
+                f"{epoch_grad_norm:.6f}",
+                f"{val_loss:.6f}",
+                f"{epoch_grad_norm_pre_clip:.9g}",
+            ])
+            csv_file.flush()
 
-        print(f"Epoch {epoch+1:02d}/{args.epochs:02d} | Data {epoch_data:.6f} | Phys {epoch_phys:.6f} | Total {epoch_total:.6f} | Val {val_loss:.6f} | GradNorm pre {epoch_grad_norm_pre_clip:.6g} post {epoch_grad_norm:.3f}")
+            print(f"Epoch {epoch+1:02d}/{args.epochs:02d} | Data {epoch_data:.6f} | Phys {epoch_phys:.6f} | Total {epoch_total:.6f} | Val {val_loss:.6f} | GradNorm pre {epoch_grad_norm_pre_clip:.6g} post {epoch_grad_norm:.3f}")
 
-        # Checkpointing
-        prefix = args.save_prefix if args.save_prefix else args.arch
-        ckpt_best = f"models/{prefix}_best.pt"
-        ckpt_final = f"models/{prefix}_final.pt"
-        meta_path = f"models/{prefix}_meta.json"
-        if math.isfinite(val_loss) and val_loss < best_val:
-            best_val = val_loss
-            torch.save(model.state_dict(), ckpt_best)
-            if args.lbfgs_finetune:
-                best_digest = hashlib.sha256(Path(ckpt_best).read_bytes()).digest()
-
-    csv_file.close()
+            # Checkpointing
+            prefix = args.save_prefix if args.save_prefix else args.arch
+            ckpt_best = f"models/{prefix}_best.pt"
+            ckpt_final = f"models/{prefix}_final.pt"
+            meta_path = f"models/{prefix}_meta.json"
+            if math.isfinite(val_loss) and val_loss < best_val:
+                best_val = val_loss
+                torch.save(model.state_dict(), ckpt_best)
+                if args.lbfgs_finetune:
+                    best_digest = hashlib.sha256(Path(ckpt_best).read_bytes()).digest()
     # Save final checkpoint
     torch.save(model.state_dict(), ckpt_final)
 
@@ -434,7 +433,7 @@ def main():
             if i >= 3:
                 break
             batch_x, batch_y = batch_x.to(device), batch_y.to(device)
-            def closure():
+            def closure(batch_x=batch_x, batch_y=batch_y):
                 optimizer_lbfgs.zero_grad()
                 x_mm = batch_x[:, 5:6].clone().detach().requires_grad_(True)
                 batch_x_adj = torch.cat([batch_x[:, :5], x_mm], dim=1)

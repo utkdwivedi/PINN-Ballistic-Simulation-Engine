@@ -124,7 +124,7 @@ def main():
     parser.add_argument("--meta", type=str, default="models/pinn_production_meta.json", help="Path to metadata JSON")
     args = parser.parse_args()
 
-    model, meta = load_model(args.checkpoint, args.meta)
+    model, _ = load_model(args.checkpoint, args.meta)
     x = prepare_input(args.thickness_mm, args.velocity_ms, args.obliquity_deg,
                       args.material, args.temperature_K, args.x_mm)
 

@@ -381,7 +381,6 @@ def make_fig11_ablation_hparam():
     # Hyperparameter sensitivity heatmap (Width vs Depth)
     widths = [64, 128, 256, 512]
     depths = [2, 4, 6, 8]
-    W, D = np.meshgrid(widths, depths)
     ValMSE = np.array([
         [0.015, 0.008, 0.005, 0.006],
         [0.009, 0.004, 0.002, 0.003],

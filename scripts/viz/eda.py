@@ -31,7 +31,6 @@ def plot_lhs_coverage(df, output_dir):
 
     df_unique = df.drop_duplicates(subset=input_cols)
 
-    n_plots = 5 if has_temp else 4
     rows = 3 if has_temp else 2
     plt.figure(figsize=(15, 5 * rows))
 

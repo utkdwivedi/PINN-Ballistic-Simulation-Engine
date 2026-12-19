@@ -60,10 +60,15 @@ if run:
         bullet_diameter_mm=7.62,
     )
     st.subheader("Simulator Trajectory")
-    st.line_chart({"depth": traj["x_mm"], "velocity": traj["V_ms"]})
+    st.line_chart(
+        {"depth": traj["x_mm"], "velocity": traj["V_ms"]},
+        x="depth", y="velocity", x_label="Depth (mm)", y_label="Velocity (m/s)",
+    )
 
     # PINN trajectory
     depth, v_pred = pinn_velocity_through_depth(material, thickness, velocity)
     st.subheader("Hard-PINN Trajectory")
-    st.line_chart({"depth": depth, "velocity": v_pred})
-    st.markdown("Both curves plotted on the same axes (x‑axis is depth).")
+    st.line_chart(
+        {"depth": depth, "velocity": v_pred},
+        x="depth", y="velocity", x_label="Depth (mm)", y_label="Velocity (m/s)",
+    )

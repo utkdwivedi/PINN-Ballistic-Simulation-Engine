@@ -20,7 +20,7 @@ The previous numerical scores were subjective historical ratings, not a current 
 | Area | Evidence and current review status |
 | --- | --- |
 | CI and linting | [Prior PR tests](https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine/actions/runs/47668432257) reported 377 Ruff violations on Python 3.10 and 3.11; the Python 3.12 job was cancelled. These failures predate the remediation. |
-| Validation workflow | [Prior run](https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine/actions/runs/47668432305) failed Python setup; no harness result was obtained. A successful empty-data run would not establish validation. |
+| Validation workflow | [Prior run](https://github.com/utkdwivedi/PINN-Ballistic-Simulation-Engine/actions/runs/47668432305) failed Python setup; No harness result was obtained. A successful empty-data run would not establish validation. |
 | Tests, coverage and typing | [Configured workflow](../.github/workflows/tests.yml) requires 80% coverage, and the original PR's preceding lint failure prevented pytest and mypy. The later [quality baseline](../docs/quality-baseline.md) records separate checks on `main`; it is historical, not a passing result for this PR. |
 | Reproducibility | [Package metadata](../pyproject.toml) lists dependencies; the former empty `requirements-lock.txt` was removed on `main`. Exact reproducibility is not established. |
 | Documentation and maintenance | [Improvement log](IMPROVEMENT_LOG.md) and [remediation tasks](PINN_REMEDIATION_TASKS.md) preserve historical claims and must not be treated as fresh verification. |

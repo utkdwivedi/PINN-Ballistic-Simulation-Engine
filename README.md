@@ -177,6 +177,9 @@ python -m pip install -e ".[demos]"
 
 # Launch the Streamlit dashboard
 streamlit run app/streamlit_app.py
+
+# Or launch the Gradio demo
+python app/gradio_demo.py
 ```
 </details>
 

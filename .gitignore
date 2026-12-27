@@ -18,9 +18,6 @@ env/
 pinn_data/
 results/
 models/*.pt
-*.egg-info/
-venv/
-.venv/
 # Editors and operating systems
 .idea/
 .vscode/
